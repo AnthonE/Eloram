@@ -13,9 +13,9 @@ use el_sim::ticks;
 
 /// Hash after two minutes of a bot match: the first waves, the first fights (update deliberately
 /// when the sim changes).
-const GOLDEN: u64 = 0x0319_5fe5_3230_0be1;
+const GOLDEN: u64 = 0xe3a3_4c92_924e_0407;
 /// Hash of a whole bot match, at the tick its nexus fell, and that tick.
-const MATCH_GOLDEN: (u64, u32) = (0x3686_7e1f_0235_a73d, 27_801);
+const MATCH_GOLDEN: (u64, u32) = (0xc41d_11ec_68b4_245a, 37_667);
 
 fn two_minutes() -> u64 {
     let (mut m, mut s) = common::bot_match(7);
@@ -26,7 +26,7 @@ fn two_minutes() -> u64 {
 
 /// The FNV-1a of a checkpoint taken a minute into `two_minutes`'s match: the same bytes native and
 /// wasm (update with the golden hash).
-const SNAPSHOT_GOLDEN: u64 = 0x4d6d_ec6c_51da_59a5;
+const SNAPSHOT_GOLDEN: u64 = 0x651f_75e7_77f1_0a2a;
 
 /// `two_minutes`, read back from a checkpoint at one minute and stepped on from there: the same
 /// hash, and the checkpoint's bytes digested.

@@ -606,3 +606,31 @@ passives: 36% to 69%; with: 40% to 65%, and Marret at 76%).
 Seen and left: Marret, Vessa and Talmar want their base numbers looked at; the enemy isn't shown that
 a passive is readied (Vessa's next shot looks like any other until it lands); the passives' hits wear
 their family's impact, not one of their own, and aren't on the fx stage.
+
+## 14. Marret, Vessa and Talmar
+
+The three that won most between bots, brought back to the rest (`CONTENT_VERSION` 9). Each was found
+out of line with its peers somewhere in particular, by what it dealt a minute and to what:
+
+- **Marret**: Salvo fell nine times at a fifth of her attack damage each: 180% over an area, from
+  1,400 away (only Sefa's Tempest, around herself, adds up to as much): 90% now, and less a fall.
+  Range 575 to 525, a little off her attacks, Ricochet 110% to 85%.
+- **Vessa**: 640 health and 100 a level at a mage's range, more than any other champion there: 590
+  and 90. Range 550 to 525. Piercing Bolt, through everyone every five seconds, 100% to 85%.
+- **Talmar**: every ability hits all in its way, the most wave cleared of anyone: Backwash, Riptide and
+  Breaker each a little less. His attacks, the most of what he deals, 64 and 3.5 a level to 61 and
+  3.1; 30 health and 6 a level off.
+
+Bot matches, dealt as a match deals, each champion's strength fitted from who was on both sides
+(about 1,050 before and 1,390 after, give or take 4 points): Marret 68% to 59%, Vessa 67% to 61%,
+Talmar 59% to 58%, a median of 17 minutes to 18.
+
+What moved them wasn't what was expected, and is worth knowing for the next: between bots a ranged
+champion's wins follow its **range** (75 units is about ten points) and hardly its damage, since a bot
+walks to its range and stands there; Talmar's followed his attacks, not his abilities or his health.
+300 matches can't tell 56% from 65%, and dealing the three into every match hid what one marksman is
+worth when the other side has none: over a thousand, dealt as they are.
+
+Seen and left: Torek is as high now as any (61%); Oda, Ulla, Nimra, Vire and Mira are lowest (40% to
+42%). Bots neither dodge nor dive, which flatters whoever stands far off, so none of these is worth
+taking to the middle before people have played them.

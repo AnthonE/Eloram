@@ -21,7 +21,7 @@ use crate::units::SEATS;
 pub const MAGIC: [u8; 4] = *b"ELR1";
 /// Bumped whenever the content (champions, items, augments, the map, the rules) changes what a
 /// match does with the same inputs: a record names the content it was played on.
-pub const CONTENT_VERSION: u32 = 8;
+pub const CONTENT_VERSION: u32 = 9;
 /// The encoding of what a record carries (the tick frames' inputs and orders), named in its header.
 /// It is the wire protocol's version as it was when that encoding last changed, and stays put while
 /// the wire changes elsewhere (the lobby's JSON, the control stream), so a server that speaks a new
