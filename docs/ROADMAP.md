@@ -637,6 +637,29 @@ the most any ability but an ultimate dealt to champions a minute, and what he wo
 ability power to 50%, 7 to 5 s to 8 to 6, thrown 1,100 to 1,000. 61% to 58% (1,390 matches each,
 give or take 3).
 
-Seen and left: Vessa is the highest now (61% to 64%); Ulla, Nimra, Vire, Oda and Mira are lowest (40%
-to 44%). Bots neither dodge nor dive, which flatters whoever stands far off, so none of these is worth
-taking to the middle before people have played them.
+Then **the five lowest** (`CONTENT_VERSION` 11), each given more of what its kit is for, and of what
+moved it when tried: damage, a body, attacks and help, one at a time.
+
+- **Ulla**: Bloom 70 and 30 a rank to 90 and 40, 40% to 50% of ability power; Thorns 30 to 40 of each.
+  41% to 45%.
+- **Vire**: Sweep a little harder, 20 health and 5 a level. Close In more often made it worse: it
+  only dives the sooner. 42% to 46%.
+- **Oda**: Road Stone and Hearth more, Long Road's shield 100/160/220 to 130/200/270, attacks 56 to 60
+  and a little faster, 15 health. 42% to 44%.
+- **Mira**: Glow's gift to the team, 30 ability power and 15 attack damage to 45 and 22. 43% to 45%.
+- **Nimra**: Whiteout reached 450 round a mage who fights at 525 with no dash: 550 now. Rime 10 and 6
+  a pulse to 16 and 8; Shard, Cold Snap's root and her health a little up. 42% to 48%.
+
+(About 4,000 matches before and 5,000 after, give or take 2 points; Nimra's after from 1,388, give or
+take 3.) The spread of all twenty, as one standard deviation, is 8.1 points with the passives' first
+numbers, 6.5 with the top four brought down, 5.7 now.
+
+On the way, a fault in the server's bots: they cast whatever goes off around them only with an enemy
+within 300, whatever it reached, so Whiteout, Hold the Bell and Tempest were kept for a brawl. They
+now cast at what it reaches. Holding a finisher (Execution, Verdict) for a wounded enemy was tried
+too, didn't show it helped, and went.
+
+Seen and left: the four enchanters are all still in the lower half (43% to 45% in the last run), and
+it's the bots that play them: they don't stand by whoever they'd help. Marret, Vessa, Talmar and
+Seren are at the top (58% to 59%). Bots neither dodge nor dive, which flatters whoever stands far off,
+so none of these is worth taking to the middle before people have played them.

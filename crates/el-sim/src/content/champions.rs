@@ -844,8 +844,8 @@ pub const VIRE: ChampDef = ChampDef {
     name: "Vire",
     title: "the Ashen Blade",
     role: Role::Fighter,
-    base: stats(630.0, 0.8, 280.0, 1.3, 66.0, 32.0, 32.0, 0.67, 175.0, 345.0),
-    growth: growth(100.0, 3.6, 4.2, 35.0),
+    base: stats(650.0, 0.8, 280.0, 1.3, 66.0, 32.0, 32.0, 0.67, 175.0, 345.0),
+    growth: growth(105.0, 3.6, 4.2, 35.0),
     radius: 65.0,
     missile_speed: 0.0,
     windup: 0.22,
@@ -873,8 +873,8 @@ pub const VIRE: ChampDef = ChampDef {
                 filter: Filter::Enemies,
                 ops: &[Op::Damage {
                     kind: DmgKind::Physical,
-                    base: ranked(55.0, 30.0),
-                    ad: 0.8,
+                    base: ranked(60.0, 35.0),
+                    ad: 0.85,
                     ap: 0.0,
                     missing: 0.0,
                 }],
@@ -943,8 +943,8 @@ pub const ODA: ChampDef = ChampDef {
     name: "Oda",
     title: "of the Long Road",
     role: Role::Enchanter,
-    base: stats(580.0, 0.6, 380.0, 1.6, 56.0, 24.0, 30.0, 0.65, 550.0, 330.0),
-    growth: growth(92.0, 3.2, 4.0, 35.0),
+    base: stats(595.0, 0.6, 380.0, 1.6, 60.0, 24.0, 30.0, 0.68, 550.0, 330.0),
+    growth: growth(95.0, 3.5, 4.0, 35.0),
     radius: 60.0,
     missile_speed: 1_800.0,
     windup: 0.19,
@@ -967,9 +967,9 @@ pub const ODA: ChampDef = ChampDef {
                 ops: &[
                     Op::Damage {
                         kind: DmgKind::Magic,
-                        base: ranked(70.0, 40.0),
+                        base: ranked(80.0, 45.0),
                         ad: 0.0,
-                        ap: 0.6,
+                        ap: 0.65,
                         missing: 0.0,
                     },
                     Op::Slow { share: 0.25, secs: 1.5 },
@@ -1008,7 +1008,7 @@ pub const ODA: ChampDef = ChampDef {
             windup: 0.0,
             effect: Effect::Strike {
                 ops: &[
-                    Op::Heal { base: ranked(60.0, 30.0), ap: 0.35 },
+                    Op::Heal { base: ranked(80.0, 40.0), ap: 0.45 },
                     Op::Buff { kind: BuffKind::AbilityPower, secs: 4.0, value: 25.0 },
                 ],
             },
@@ -1026,7 +1026,7 @@ pub const ODA: ChampDef = ChampDef {
                 filter: Filter::Allies,
                 ops: &[
                     Op::Buff { kind: BuffKind::MoveSpeed, secs: 4.0, value: 0.35 },
-                    Op::Shield { base: ult(100.0, 160.0, 220.0), ap: 0.3, secs: 4.0 },
+                    Op::Shield { base: ult(130.0, 200.0, 270.0), ap: 0.3, secs: 4.0 },
                 ],
             },
         },
@@ -1128,8 +1128,8 @@ pub const NIMRA: ChampDef = ChampDef {
     name: "Nimra",
     title: "the Frostglass",
     role: Role::Mage,
-    base: stats(570.0, 0.6, 440.0, 1.6, 50.0, 22.0, 30.0, 0.625, 525.0, 330.0),
-    growth: growth(88.0, 3.0, 3.8, 35.0),
+    base: stats(590.0, 0.6, 440.0, 1.6, 50.0, 22.0, 30.0, 0.625, 525.0, 330.0),
+    growth: growth(93.0, 3.0, 3.8, 35.0),
     radius: 60.0,
     missile_speed: 1_600.0,
     windup: 0.2,
@@ -1154,9 +1154,9 @@ pub const NIMRA: ChampDef = ChampDef {
                 ops: &[
                     Op::Damage {
                         kind: DmgKind::Magic,
-                        base: ranked(80.0, 40.0),
+                        base: ranked(85.0, 45.0),
                         ad: 0.0,
-                        ap: 0.7,
+                        ap: 0.75,
                         missing: 0.0,
                     },
                     Op::Slow { share: 0.5, secs: 1.25 },
@@ -1179,9 +1179,9 @@ pub const NIMRA: ChampDef = ChampDef {
                 ops: &[
                     Op::Damage {
                         kind: DmgKind::Magic,
-                        base: ranked(10.0, 6.0),
+                        base: ranked(16.0, 8.0),
                         ad: 0.0,
-                        ap: 0.06,
+                        ap: 0.09,
                         missing: 0.0,
                     },
                     Op::Slow { share: 0.3, secs: 0.6 },
@@ -1204,7 +1204,7 @@ pub const NIMRA: ChampDef = ChampDef {
                         ap: 0.5,
                         missing: 0.0,
                     },
-                    Op::Root(1.0),
+                    Op::Root(1.25),
                 ],
             },
         },
@@ -1216,7 +1216,7 @@ pub const NIMRA: ChampDef = ChampDef {
             cost: flat(100.0),
             windup: 0.4,
             effect: Effect::Area {
-                radius: 450.0,
+                radius: 550.0,
                 delay: 0.0,
                 filter: Filter::Enemies,
                 ops: &[
@@ -1566,7 +1566,7 @@ pub const ULLA: ChampDef = ChampDef {
             cooldown: [10.0, 9.5, 9.0, 8.5, 8.0],
             cost: flat(70.0),
             windup: 0.1,
-            effect: Effect::Strike { ops: &[Op::Heal { base: ranked(70.0, 30.0), ap: 0.4 }] },
+            effect: Effect::Strike { ops: &[Op::Heal { base: ranked(90.0, 40.0), ap: 0.5 }] },
         },
         AbilityDef {
             name: "Thorns",
@@ -1577,8 +1577,8 @@ pub const ULLA: ChampDef = ChampDef {
             windup: 0.0,
             effect: Effect::Strike {
                 ops: &[
-                    Op::Buff { kind: BuffKind::Armor, secs: 4.0, value: 30.0 },
-                    Op::Buff { kind: BuffKind::MagicResist, secs: 4.0, value: 30.0 },
+                    Op::Buff { kind: BuffKind::Armor, secs: 4.0, value: 40.0 },
+                    Op::Buff { kind: BuffKind::MagicResist, secs: 4.0, value: 40.0 },
                 ],
             },
         },
@@ -1941,8 +1941,8 @@ pub const MIRA: ChampDef = ChampDef {
                 delay: 0.0,
                 filter: Filter::Allies,
                 ops: &[
-                    Op::Buff { kind: BuffKind::AbilityPower, secs: 4.0, value: 30.0 },
-                    Op::Buff { kind: BuffKind::AttackDamage, secs: 4.0, value: 15.0 },
+                    Op::Buff { kind: BuffKind::AbilityPower, secs: 4.0, value: 45.0 },
+                    Op::Buff { kind: BuffKind::AttackDamage, secs: 4.0, value: 22.0 },
                     Op::Buff { kind: BuffKind::MoveSpeed, secs: 2.0, value: 0.2 },
                 ],
             },

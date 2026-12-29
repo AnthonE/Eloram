@@ -226,6 +226,15 @@ fn hurt_ally(m: &Match, seat: usize, radius: f32, share: f32) -> Option<usize> {
         .min_by(|&a, &b| left(a).total_cmp(&left(b)))
 }
 
+/// How near an enemy is worth an ability cast around the caster: within what it reaches.
+fn around(effect: Effect) -> f32 {
+    match effect {
+        Effect::Area { radius, filter: Filter::Enemies, .. }
+        | Effect::Zone { radius, filter: Filter::Enemies, .. } => radius,
+        _ => 300.0,
+    }
+}
+
 /// An ability worth casting at enemy champion `e`, `dist` away, if one is ready.
 fn cast_at(m: &Match, seat: usize, e: usize, dist: f32) -> Option<Order> {
     let now = m.tick;
@@ -252,7 +261,7 @@ fn cast_at(m: &Match, seat: usize, e: usize, dist: f32) -> Option<Order> {
             Target::Dir if dist <= a.range => Order::Cast { slot, aim: Aim::Point(lead) },
             Target::Point if dist <= a.range + 150.0 => Order::Cast { slot, aim: Aim::Point(lead) },
             Target::Enemy if dist <= a.range + 100.0 => Order::Cast { slot, aim: Aim::Unit(unit_ref(m, e)) },
-            Target::Caster if dist <= 300.0 || (slot == 1 && me.hp < me.stats.max_hp * 0.6) => {
+            Target::Caster if dist <= around(a.effect) || (slot == 1 && me.hp < me.stats.max_hp * 0.6) => {
                 Order::Cast { slot, aim: Aim::None }
             }
             // What helps the team around it, once one of them is hurt.
