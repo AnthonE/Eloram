@@ -1621,8 +1621,8 @@ pub const TOREK: ChampDef = ChampDef {
         AbilityDef {
             name: "Shell",
             target: Target::Point,
-            range: 1_100.0,
-            cooldown: [7.0, 6.5, 6.0, 5.5, 5.0],
+            range: 1_000.0,
+            cooldown: [8.0, 7.5, 7.0, 6.5, 6.0],
             cost: ranked(50.0, 5.0),
             windup: 0.25,
             effect: Effect::Area {
@@ -1631,9 +1631,9 @@ pub const TOREK: ChampDef = ChampDef {
                 filter: Filter::Enemies,
                 ops: &[Op::Damage {
                     kind: DmgKind::Magic,
-                    base: ranked(70.0, 40.0),
+                    base: ranked(60.0, 30.0),
                     ad: 0.0,
-                    ap: 0.6,
+                    ap: 0.5,
                     missing: 0.0,
                 }],
             },

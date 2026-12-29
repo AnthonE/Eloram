@@ -625,12 +625,18 @@ Bot matches, dealt as a match deals, each champion's strength fitted from who wa
 (about 1,050 before and 1,390 after, give or take 4 points): Marret 68% to 59%, Vessa 67% to 61%,
 Talmar 59% to 58%, a median of 17 minutes to 18.
 
-What moved them wasn't what was expected, and is worth knowing for the next: between bots a ranged
-champion's wins follow its **range** (75 units is about ten points) and hardly its damage, since a bot
+What moved them wasn't what was expected, and is worth knowing for the next: between bots a
+marksman's wins follow their **range** (75 units is about ten points) and hardly its damage, since a bot
 walks to its range and stands there; Talmar's followed his attacks, not his abilities or his health.
 300 matches can't tell 56% from 65%, and dealing the three into every match hid what one marksman is
 worth when the other side has none: over a thousand, dealt as they are.
 
-Seen and left: Torek is as high now as any (61%); Oda, Ulla, Nimra, Vire and Mira are lowest (40% to
-42%). Bots neither dodge nor dive, which flatters whoever stands far off, so none of these is worth
+Then **Torek**, level with the highest once those three came down (`CONTENT_VERSION` 10). Shell was
+the most any ability but an ultimate dealt to champions a minute, and what he won with: his range
+(600 to 525) and Bombardment, cut to try them, moved nothing. 70 and 40 a rank to 60 and 30, 60% of
+ability power to 50%, 7 to 5 s to 8 to 6, thrown 1,100 to 1,000. 61% to 58% (1,390 matches each,
+give or take 3).
+
+Seen and left: Vessa is the highest now (61% to 64%); Ulla, Nimra, Vire, Oda and Mira are lowest (40%
+to 44%). Bots neither dodge nor dive, which flatters whoever stands far off, so none of these is worth
 taking to the middle before people have played them.
