@@ -104,8 +104,9 @@ fn a_turret_turns_on_the_champion_who_hurts_an_ally_under_it() {
 
 #[test]
 fn a_skillshot_hits_what_stands_in_its_path_and_misses_what_moved() {
-    // Orrin (seat 0) throws Ember (Q) down the lane at Dusk's Brakka (seat 5).
-    let mut picks = [2; SEATS];
+    // Orrin (seat 0) throws Ember (Q) down the lane at Dusk's Talmar (seat 5: no shield of his own
+    // to take it on).
+    let mut picks = [5; SEATS];
     picks[0] = 1;
     let (mut m, mut s) = quiet(picks);
     m.tick = ticks(16.0);

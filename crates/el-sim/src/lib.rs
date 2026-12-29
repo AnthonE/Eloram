@@ -26,6 +26,7 @@ pub mod math;
 pub mod missile;
 pub mod nav;
 pub mod own;
+pub mod passive;
 pub mod path;
 pub mod practice;
 pub mod record;

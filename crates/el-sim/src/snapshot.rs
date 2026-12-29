@@ -22,6 +22,7 @@ use crate::handle::Handle;
 use crate::hash::Fnv;
 use crate::math::Rng;
 use crate::missile::{Missile, Source};
+use crate::passive::{Mark, PassiveState};
 use crate::path::Path;
 use crate::record::CONTENT_VERSION;
 use crate::storage::{BitSet, FreeList};
@@ -31,7 +32,7 @@ use crate::zone::Zone;
 
 pub const MAGIC: [u8; 4] = *b"ELS1";
 /// Bumped whenever the layout changes (a field added, a width changed).
-pub const VERSION: u16 = 3;
+pub const VERSION: u16 = 4;
 /// Magic, version, content version, tick, and the three pools' sizes.
 const HEAD: usize = 4 + 2 + 4 + 4 + 3 * 2;
 /// The FNV-1a digest of everything before it.
@@ -363,6 +364,8 @@ snap_struct!(StatMods {
 snap_struct!(Screen { open, tier, offers, rerolled });
 snap_struct!(Casting { slot, left, at, target, rank });
 snap_struct!(Dash { active, to, target, speed, radius, source, rank, until });
+snap_struct!(Mark { n, until, next });
+snap_struct!(PassiveState { charge, ready, until, next, marks });
 snap_struct!(Champ {
     def,
     level,
@@ -382,6 +385,7 @@ snap_struct!(Champ {
     screens_done,
     aug_ready,
     auto_hits,
+    passive,
     intent,
     cast,
     dash,
@@ -456,6 +460,7 @@ impl Source {
             Source::Augment(a) => [5, a, 0],
             Source::Item(i) => [6, i, 0],
             Source::Treat => [7, 0, 0],
+            Source::Passive(c) => [8, c, 0],
         }
     }
     fn decode(b: [u8; 3]) -> Result<Self, SnapError> {
@@ -468,6 +473,7 @@ impl Source {
             5 => Source::Augment(b[1]),
             6 => Source::Item(b[1]),
             7 => Source::Treat,
+            8 => Source::Passive(b[1]),
             _ => return Err(SnapError::Bad),
         })
     }

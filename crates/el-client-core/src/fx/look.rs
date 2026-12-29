@@ -11,6 +11,7 @@
 
 use el_sim::content::champions::{BLINK_SLOT, CHAMPIONS, MARK_SLOT, ability};
 use el_sim::content::items::ITEMS;
+use el_sim::content::passives::When;
 use el_sim::content::{AbilityDef, Effect, Filter, Op, Role, Target};
 use el_sim::missile::Source;
 
@@ -468,6 +469,20 @@ pub fn look(source: Source, champ: Option<u8>, team: u8) -> Look {
             }
         }
         Source::Fountain => none(world::TEAM[usize::from(team.min(1))], Ratings::new(5, 2, 5), Reach::World),
+        // A champion's passive: its family's own hit, under an ability's in what matters; a burn's
+        // pulses, twice a second, drawn small and not heard.
+        Source::Passive(c) => {
+            let d = &CHAMPIONS[usize::from(c) % CHAMPIONS.len()];
+            let family = Family::of(c);
+            let friendly = !d.passive.hit.iter().any(|o| matches!(o, Op::Damage { .. }));
+            let burn = matches!(d.passive.when, When::Burn { .. });
+            if !burn {
+                sounds[Part::Impact as usize] = Some(Sfx::family(family as usize, Part::Impact));
+                sounds[Part::Buff as usize] = Some(Sfx::Empowered);
+            }
+            let ratings = if burn { Ratings::new(2, 1, 2) } else { Ratings::new(4, 2, 4) };
+            Look { sounds, family: Some(family), friendly, ..none(family.palette(), ratings, Reach::World) }
+        }
         Source::Relic => {
             sounds[Part::Buff as usize] = Some(Sfx::RelicTake);
             Look { sounds, friendly: true, ..none(world::RELIC, Ratings::new(5, 4, 3), Reach::World) }
@@ -567,6 +582,7 @@ mod tests {
             ]
             .into_iter()
             .chain(items)
+            .chain((0..CHAMPIONS.len() as u8).map(Source::Passive))
             {
                 let _ = look(s, None, team);
             }

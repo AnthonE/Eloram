@@ -84,6 +84,25 @@ units, of either team, gets 16% of missing health and mana (Mayhem: 22%).
   control (stun, root, slow, silence, airborne), knockbacks, dashes, missiles, areas, zones, reveals,
   cooldown changes. So is every augment and every item. A champion needs code of its own only for
   what the effects can't say.
+- **A passive** is a rule the champion always plays by: something it waits for, and what it then does
+  (`el_sim::content::passives`, the same effects as an ability's; `el_sim::passive` runs them). It
+  has no rank to buy: its values go up at levels 6, 9, 12 and 15. No two champions wait for the same
+  thing, and a passive never sets off another. By what they ask of the player:
+  - *readied, then spent*: Vessa stands still, Sefa moves, Talmar and Torek cast, Marret lands three
+    attacks, and the next attack hits harder (Torek's twice over on a structure); Oda walks up a
+    shield for whoever is most hurt when she next casts; Seren goes unhurt for her next ability,
+    Brakka for a shield;
+  - *on the enemy*: Orrin's second ability on the same champion bursts; Nimra hits harder on one
+    already slowed or held; Mira's burn; what Liora hits is lit, and an ally's attack takes the
+    light, for damage and a heal;
+  - *in the fight*: Vire's attack grows with each hit until the hits stop; Hollis answers the fifth blow
+    on everyone near; Gorum braces when he's held; Pell shields an ally in trouble; what Ulla heals
+    spreads to another;
+  - *on a kill or an assist*: Kesh has Shadow Step back and is healed, Sable has half her cooldowns
+    back and is paid, Brun keeps a little attack damage and armour for good.
+  The HUD shows it left of Q, round in its ring: lit while it waits to be spent, filling while it's
+  on its way, its count at the corner; an enemy it has marked has a strip over its health bar, which
+  only its owner sees. Champion select shows it with the kit.
 - **Summoner spells**: two a champion, the same two for everyone. D is Blink: there at once, a
   short way. F is Tag: a thrown snowball that, on a hit, lets you dash to its target while the tag
   lasts.

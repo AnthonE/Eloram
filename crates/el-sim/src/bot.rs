@@ -7,7 +7,7 @@ use glam::Vec2;
 
 use crate::content::champions::ability;
 use crate::content::items::{self, ITEMS};
-use crate::content::{Role, Target};
+use crate::content::{Effect, Filter, Role, Target};
 use crate::game::{Match, SeatInput};
 use crate::map;
 use crate::math;
@@ -19,6 +19,8 @@ pub const THINK_EVERY: u32 = 6;
 const ENGAGE: f32 = 1_100.0;
 /// Under this share of health, it backs off to heal (`think`).
 const RETREAT: f32 = 0.25;
+/// An ally under this share of health is worth a heal or a shield.
+const HELP: f32 = 0.7;
 
 /// What each champion builds, in order (items' indices), by its role: its big items, one of each.
 fn build(def: u8) -> &'static [u8] {
@@ -213,6 +215,17 @@ pub fn think(m: &Match, seat: usize, out: &mut SeatInput) {
     }
 }
 
+/// The champion of `seat`'s team (itself among them) with the least of its health left, within
+/// `radius` of it, if that's under `share`.
+fn hurt_ally(m: &Match, seat: usize, radius: f32, share: f32) -> Option<usize> {
+    let left = |s: usize| m.units[s].hp / m.units[s].stats.max_hp;
+    let at = m.units[seat].pos;
+    (0..SEATS)
+        .filter(|&s| team_of_seat(s) == team_of_seat(seat) && m.units[s].alive)
+        .filter(|&s| math::distance(at, m.units[s].pos) <= radius && left(s) < share)
+        .min_by(|&a, &b| left(a).total_cmp(&left(b)))
+}
+
 /// An ability worth casting at enemy champion `e`, `dist` away, if one is ready.
 fn cast_at(m: &Match, seat: usize, e: usize, dist: f32) -> Option<Order> {
     let now = m.tick;
@@ -230,7 +243,7 @@ fn cast_at(m: &Match, seat: usize, e: usize, dist: f32) -> Option<Order> {
         }
         // Lead a moving target by the time the missile (or the windup) takes to get there.
         let speed = match a.effect {
-            crate::content::Effect::Line { speed, .. } => speed,
+            Effect::Line { speed, .. } => speed,
             _ => 0.0,
         };
         let flight = a.windup + if speed > 0.0 { dist / speed } else { 0.0 };
@@ -242,7 +255,19 @@ fn cast_at(m: &Match, seat: usize, e: usize, dist: f32) -> Option<Order> {
             Target::Caster if dist <= 300.0 || (slot == 1 && me.hp < me.stats.max_hp * 0.6) => {
                 Order::Cast { slot, aim: Aim::None }
             }
-            Target::Ally if me.hp < me.stats.max_hp * 0.7 => Order::Cast { slot, aim: Aim::None },
+            // What helps the team around it, once one of them is hurt.
+            Target::Caster => match a.effect {
+                Effect::Area { radius, filter: Filter::Allies, .. }
+                    if hurt_ally(m, seat, radius, HELP).is_some() =>
+                {
+                    Order::Cast { slot, aim: Aim::None }
+                }
+                _ => continue,
+            },
+            Target::Ally => match hurt_ally(m, seat, a.range, HELP) {
+                Some(t) => Order::Cast { slot, aim: Aim::Unit(unit_ref(m, t)) },
+                None => continue,
+            },
             _ => continue,
         };
         return Some(order.quantized());

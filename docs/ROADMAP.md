@@ -574,3 +574,35 @@ Seen and left: the few matches of any headliner still going at 40 minutes (about
 full build by about 10:30 with thousands of gold and nothing to spend it on; and, between bots, the
 marksmen and enchanters far apart (Marret won 72%, Ulla 34%), some of it the bots', which never
 cast a heal or a shield on an ally.
+
+## 13. Passives
+
+`DESIGN.md` gave every champion a passive and the sim had none: kits were four abilities out of the
+same eight effects. Now each has one (`DESIGN.md`, "Champions"), as data like the abilities
+(`content/passives.rs`), run by `passive.rs`: twelve kinds of trigger, most of them things the
+game had no way to say before (standing still, walking, marks that burst, burns, stacks). `CONTENT_VERSION` 8, `snapshot::VERSION` 4, protocol 9 (the owner's state has nineteen fields
+more; a passive's damage, heals and shields go as `Source::Passive`, in a code that was free).
+
+- **Where it runs.** What comes of a champion's own walking, standing, casting and swinging is in its
+  own tick, so the owner's prediction has it; what answers others (a guard, a toll, a burn's pulses)
+  is the server's. A passive's own hits are never an ability's hit, an attack or a blow that counts,
+  so nothing sets itself off. One place now does an ability's ops and then what answers its hit
+  (`Match::ability_ops`), where five did.
+- **Played** (`el-sim/tests/passives.rs`): a test a champion, of what sets its passive off and what
+  doesn't.
+- **The server's bots help their team.** They cast heals and shields on themselves only, so three
+  enchanters' passives would never have fired in their hands; they now go to the most hurt ally in
+  reach, and what helps the team around them is cast when one of it is hurt.
+- **Tuned on what each does**, not on who wins (a passive isn't where a kit is put right): firings a
+  minute and its share of what its champion deals, over bot matches. The first cut had three that
+  hardly happened: Orrin's burst wanted three abilities on one champion in five seconds (one every
+  two minutes; now two in eight), Liora's light came only from Bind (now from her attacks too), and
+  Vire's stacks went out between hits.
+
+Measured, 700 bot matches: a median of 16.8 minutes, 6 unfinished at 40. The winners between bots are
+nearer each other but for the top three, whose kits were ahead before (the same bots without
+passives: 36% to 69%; with: 40% to 65%, and Marret at 76%).
+
+Seen and left: Marret, Vessa and Talmar want their base numbers looked at; the enemy isn't shown that
+a passive is readied (Vessa's next shot looks like any other until it lands); the passives' hits wear
+their family's impact, not one of their own, and aren't on the fx stage.

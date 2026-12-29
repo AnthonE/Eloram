@@ -15,7 +15,7 @@ use crate::path::MAX_WAYPOINTS;
 use crate::units::{Buff, Kind, Unit};
 
 /// Fields of the own champion's state.
-pub const OWN_FIELDS: usize = 167;
+pub const OWN_FIELDS: usize = 186;
 /// Bits of the own state's baseline's age: 1 to 15 ticks before the snapshot's, 0 for none (it
 /// goes whole). The server takes one only that young, so the client keeps the last 16 it took.
 pub const OWN_BACK_BITS: u32 = 4;
@@ -205,6 +205,15 @@ fn visit(u: &mut Unit, c: &mut Champ, f: &mut impl Fields) {
         word(f, t);
     }
     narrow(f, &mut c.auto_hits, 16);
+    float(f, &mut c.passive.charge);
+    flag(f, &mut c.passive.ready);
+    word(f, &mut c.passive.until);
+    word(f, &mut c.passive.next);
+    for m in &mut c.passive.marks {
+        narrow(f, &mut m.n, 3);
+        word(f, &mut m.until);
+        word(f, &mut m.next);
+    }
     // What it's doing, as a tag and what each kind holds.
     let (mut tag, mut at, mut target, mut slot) = match c.intent {
         Intent::Idle => (0u32, Vec2::ZERO, Handle::NONE, 0u8),

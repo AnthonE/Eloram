@@ -1,7 +1,8 @@
 //! The champions: twenty, two to five a role (`docs/DESIGN.md`, "Champions"). Their numbers sit
 //! where League's sit for the same roles; their names and kits are their own.
 
-use super::{AbilityDef, ChampDef, DmgKind, Effect, Filter, Op, Role, Target, flat};
+use super::passives::{By, On, PassiveDef, When};
+use super::{AbilityDef, ChampDef, DmgKind, Effect, Filter, Op, Role, StatMods, Target, flat};
 use crate::units::{BuffKind, Stats};
 
 /// Base stats: health and its regen, mana and its regen, attack damage, armour, magic resist,
@@ -45,6 +46,16 @@ const fn ranked(a: f32, step: f32) -> [f32; 5] {
     [a, a + step, a + 2.0 * step, a + 3.0 * step, a + 4.0 * step]
 }
 
+/// Physical damage by rank, and a share of the attack damage (what a passive adds).
+const fn physical(base: [f32; 5], ad: f32) -> Op {
+    Op::Damage { kind: DmgKind::Physical, base, ad, ap: 0.0, missing: 0.0 }
+}
+
+/// Magic damage by rank, and a share of the ability power.
+const fn magic(base: [f32; 5], ap: f32) -> Op {
+    Op::Damage { kind: DmgKind::Magic, base, ad: 0.0, ap, missing: 0.0 }
+}
+
 /// An ultimate's three ranks (the last two repeat the third).
 const fn ult(a: f32, b: f32, c: f32) -> [f32; 5] {
     [a, b, c, c, c]
@@ -59,6 +70,12 @@ pub const VESSA: ChampDef = ChampDef {
     radius: 60.0,
     missile_speed: 2_000.0,
     windup: 0.18,
+    passive: PassiveDef {
+        name: "Long Patience",
+        when: When::Ready { by: By::Still(1.5), on: On::Attack { structures: 1 } },
+        hit: &[physical([10.0, 18.0, 26.0, 34.0, 42.0], 0.15)],
+        own: &[],
+    },
     abilities: [
         AbilityDef {
             name: "Piercing Bolt",
@@ -151,6 +168,12 @@ pub const ORRIN: ChampDef = ChampDef {
     radius: 60.0,
     missile_speed: 1_600.0,
     windup: 0.2,
+    passive: PassiveDef {
+        name: "Second Cinder",
+        when: When::Marks { stacks: 2, secs: 8.0 },
+        hit: &[magic([35.0, 60.0, 85.0, 110.0, 135.0], 0.35)],
+        own: &[],
+    },
     abilities: [
         AbilityDef {
             name: "Ember",
@@ -236,6 +259,12 @@ pub const BRAKKA: ChampDef = ChampDef {
     radius: 75.0,
     missile_speed: 0.0,
     windup: 0.25,
+    passive: PassiveDef {
+        name: "Deep Stone",
+        when: When::Ready { by: By::Unhurt(8.0), on: On::Unshielded },
+        hit: &[],
+        own: &[Op::Shield { base: [60.0, 90.0, 120.0, 150.0, 180.0], ap: 0.3, secs: 10.0 }],
+    },
     abilities: [
         AbilityDef {
             name: "Chain Hook",
@@ -332,6 +361,12 @@ pub const KESH: ChampDef = ChampDef {
     radius: 60.0,
     missile_speed: 0.0,
     windup: 0.22,
+    passive: PassiveDef {
+        name: "Clean Work",
+        when: When::Takedown { slots: 0b0010, cut: 1.0, gold: 0.0 },
+        hit: &[],
+        own: &[Op::Heal { base: [120.0, 180.0, 240.0, 300.0, 360.0], ap: 0.0 }],
+    },
     abilities: [
         AbilityDef {
             name: "Twin Blades",
@@ -422,6 +457,12 @@ pub const LIORA: ChampDef = ChampDef {
     radius: 60.0,
     missile_speed: 1_500.0,
     windup: 0.2,
+    passive: PassiveDef {
+        name: "Lanternlight",
+        when: When::Lit { secs: 4.0, cd: 5.0 },
+        hit: &[magic([20.0, 35.0, 50.0, 65.0, 80.0], 0.2)],
+        own: &[Op::Heal { base: [20.0, 30.0, 40.0, 50.0, 60.0], ap: 0.15 }],
+    },
     abilities: [
         AbilityDef {
             name: "Bind",
@@ -502,6 +543,12 @@ pub const TALMAR: ChampDef = ChampDef {
     radius: 70.0,
     missile_speed: 0.0,
     windup: 0.24,
+    passive: PassiveDef {
+        name: "Slack Water",
+        when: When::Ready { by: By::Cast(4.0), on: On::Attack { structures: 1 } },
+        hit: &[physical([8.0, 14.0, 20.0, 26.0, 32.0], 0.1)],
+        own: &[Op::Heal { base: [16.0, 24.0, 32.0, 40.0, 48.0], ap: 0.0 }],
+    },
     abilities: [
         AbilityDef {
             name: "Backwash",
@@ -605,6 +652,12 @@ pub const SEREN: ChampDef = ChampDef {
     radius: 60.0,
     missile_speed: 1_700.0,
     windup: 0.2,
+    passive: PassiveDef {
+        name: "The Quiet Between",
+        when: When::Ready { by: By::Unhurt(5.0), on: On::Ability },
+        hit: &[magic([20.0, 35.0, 50.0, 65.0, 80.0], 0.2)],
+        own: &[],
+    },
     abilities: [
         AbilityDef {
             name: "Lance of Dusk",
@@ -695,6 +748,12 @@ pub const HOLLIS: ChampDef = ChampDef {
     radius: 80.0,
     missile_speed: 0.0,
     windup: 0.26,
+    passive: PassiveDef {
+        name: "The Fifth Toll",
+        when: When::Tolls { hits: 5, radius: 350.0, cd: 4.0 },
+        hit: &[magic([30.0, 50.0, 70.0, 90.0, 110.0], 0.3), Op::Slow { share: 0.25, secs: 1.0 }],
+        own: &[],
+    },
     abilities: [
         AbilityDef {
             name: "Toll",
@@ -790,6 +849,16 @@ pub const VIRE: ChampDef = ChampDef {
     radius: 65.0,
     missile_speed: 0.0,
     windup: 0.22,
+    passive: PassiveDef {
+        name: "Banked Embers",
+        when: When::Stacks {
+            most: 5,
+            secs: 6.0,
+            each: StatMods { ad: 7.0, attack_speed: 0.06, ..StatMods::ZERO },
+        },
+        hit: &[],
+        own: &[],
+    },
     abilities: [
         AbilityDef {
             name: "Sweep",
@@ -879,6 +948,12 @@ pub const ODA: ChampDef = ChampDef {
     radius: 60.0,
     missile_speed: 1_800.0,
     windup: 0.19,
+    passive: PassiveDef {
+        name: "Milestones",
+        when: When::Ready { by: By::Walked(900.0), on: On::Cast { radius: 800.0 } },
+        hit: &[Op::Shield { base: [60.0, 90.0, 120.0, 150.0, 180.0], ap: 0.35, secs: 2.5 }],
+        own: &[],
+    },
     abilities: [
         AbilityDef {
             name: "Road Stone",
@@ -967,6 +1042,12 @@ pub const MARRET: ChampDef = ChampDef {
     radius: 60.0,
     missile_speed: 2_200.0,
     windup: 0.17,
+    passive: PassiveDef {
+        name: "Last Round",
+        when: When::Ready { by: By::Attacks(3), on: On::Attack { structures: 1 } },
+        hit: &[physical([5.0, 10.0, 15.0, 20.0, 25.0], 0.15)],
+        own: &[],
+    },
     abilities: [
         AbilityDef {
             name: "Ricochet",
@@ -1052,6 +1133,12 @@ pub const NIMRA: ChampDef = ChampDef {
     radius: 60.0,
     missile_speed: 1_600.0,
     windup: 0.2,
+    passive: PassiveDef {
+        name: "Fault Lines",
+        when: When::Held { cd: 3.0 },
+        hit: &[magic([25.0, 45.0, 65.0, 85.0, 105.0], 0.25)],
+        own: &[],
+    },
     abilities: [
         AbilityDef {
             name: "Shard",
@@ -1156,6 +1243,12 @@ pub const GORUM: ChampDef = ChampDef {
     radius: 85.0,
     missile_speed: 0.0,
     windup: 0.28,
+    passive: PassiveDef {
+        name: "Thick Skull",
+        when: When::Seized { cd: 8.0 },
+        hit: &[],
+        own: &[Op::Shield { base: [60.0, 90.0, 120.0, 150.0, 180.0], ap: 0.3, secs: 3.0 }],
+    },
     abilities: [
         AbilityDef {
             name: "Horn Toss",
@@ -1249,6 +1342,12 @@ pub const SABLE: ChampDef = ChampDef {
     radius: 60.0,
     missile_speed: 1_500.0,
     windup: 0.2,
+    passive: PassiveDef {
+        name: "Paid on Delivery",
+        when: When::Takedown { slots: 0b1111, cut: 0.5, gold: 40.0 },
+        hit: &[],
+        own: &[Op::SelfBuff { kind: BuffKind::MoveSpeed, secs: 2.0, value: 0.3 }],
+    },
     abilities: [
         AbilityDef {
             name: "Hex Bolt",
@@ -1338,6 +1437,12 @@ pub const PELL: ChampDef = ChampDef {
     radius: 70.0,
     missile_speed: 0.0,
     windup: 0.24,
+    passive: PassiveDef {
+        name: "Sworn Shield",
+        when: When::Guards { below: 0.35, radius: 700.0, cd: 15.0 },
+        hit: &[Op::Shield { base: [80.0, 115.0, 150.0, 185.0, 220.0], ap: 0.3, secs: 3.0 }],
+        own: &[],
+    },
     abilities: [
         AbilityDef {
             name: "Shield Bash",
@@ -1424,6 +1529,12 @@ pub const ULLA: ChampDef = ChampDef {
     radius: 60.0,
     missile_speed: 1_500.0,
     windup: 0.2,
+    passive: PassiveDef {
+        name: "Second Flowering",
+        when: When::Spreads { share: 1.0, radius: 700.0, cd: 1.0 },
+        hit: &[],
+        own: &[],
+    },
     abilities: [
         AbilityDef {
             name: "Sap",
@@ -1500,6 +1611,12 @@ pub const TOREK: ChampDef = ChampDef {
     radius: 65.0,
     missile_speed: 1_600.0,
     windup: 0.22,
+    passive: PassiveDef {
+        name: "Breaching Shot",
+        when: When::Ready { by: By::Cast(4.0), on: On::Attack { structures: 2 } },
+        hit: &[magic([12.0, 20.0, 28.0, 36.0, 44.0], 0.12)],
+        own: &[],
+    },
     abilities: [
         AbilityDef {
             name: "Shell",
@@ -1592,6 +1709,12 @@ pub const SEFA: ChampDef = ChampDef {
     radius: 62.0,
     missile_speed: 0.0,
     windup: 0.2,
+    passive: PassiveDef {
+        name: "Running Start",
+        when: When::Ready { by: By::Walked(600.0), on: On::Attack { structures: 1 } },
+        hit: &[physical([20.0, 35.0, 50.0, 65.0, 80.0], 0.3)],
+        own: &[Op::SelfBuff { kind: BuffKind::MoveSpeed, secs: 1.5, value: 0.15 }],
+    },
     abilities: [
         AbilityDef {
             name: "Gale Cut",
@@ -1682,6 +1805,12 @@ pub const BRUN: ChampDef = ChampDef {
     radius: 75.0,
     missile_speed: 0.0,
     windup: 0.26,
+    passive: PassiveDef {
+        name: "Worked Steel",
+        when: When::Grows { most: 15, each: StatMods { ad: 2.5, armor: 2.0, ..StatMods::ZERO } },
+        hit: &[],
+        own: &[],
+    },
     abilities: [
         AbilityDef {
             name: "Hammerfall",
@@ -1775,6 +1904,12 @@ pub const MIRA: ChampDef = ChampDef {
     radius: 60.0,
     missile_speed: 1_600.0,
     windup: 0.2,
+    passive: PassiveDef {
+        name: "Long Wick",
+        when: When::Burn { secs: 3.0, period: 0.5 },
+        hit: &[magic([3.0, 6.0, 9.0, 12.0, 15.0], 0.03)],
+        own: &[],
+    },
     abilities: [
         AbilityDef {
             name: "Wick",

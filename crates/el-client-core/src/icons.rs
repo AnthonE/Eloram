@@ -14,15 +14,21 @@ use el_sim::math::hash01;
 use el_sim::content::StatMods;
 use el_sim::content::items::ITEMS;
 
-use crate::fx::look::{Control, Reach, Rgb, ability_look};
+use el_sim::content::champions::CHAMPIONS;
+use el_sim::content::passives::{By, On, When};
+use el_sim::missile::Source;
+
+use crate::fx::look::{Control, Reach, Rgb, ability_look, look};
+use crate::tips::PASSIVE;
 
 /// An icon's side, in pixels.
 pub const ICON: usize = 64;
 
-/// Champion `champ`'s ability in `slot` (Q, W, E, R, then Blink and Tag), `ICON` × `ICON` RGBA8,
-/// sRGB, rows from the top.
+/// Champion `champ`'s ability in `slot` (Q, W, E, R, then Blink and Tag; its passive in
+/// [`PASSIVE`], round in a ring), `ICON` × `ICON` RGBA8, sRGB, rows from the top.
 pub fn ability_icon(champ: u8, slot: u8) -> Vec<u8> {
-    let look = ability_look(champ, slot);
+    let passive = slot == PASSIVE;
+    let look = if passive { look(Source::Passive(champ), None, 0) } else { ability_look(champ, slot) };
     let core = shown(look.palette.core);
     let edge = shown(look.palette.edge);
     let seed = u32::from(champ) * 8 + u32::from(slot);
@@ -33,10 +39,12 @@ pub fn ability_icon(champ: u8, slot: u8) -> Vec<u8> {
     // Tag is a snowball thrown, not a bolt.
     let mark = if slot == el_sim::content::champions::MARK_SLOT {
         Mark::Orb
+    } else if passive {
+        Mark::passive(&CHAMPIONS[usize::from(champ) % CHAMPIONS.len()].passive.when)
     } else {
         Mark::of(look.reach, look.friendly)
     };
-    let heals = look.friendly && !matches!(mark, Mark::Shield);
+    let heals = look.friendly && !passive && !matches!(mark, Mark::Shield);
     let px = 2.0 / ICON as f32;
     let mut out = vec![0u8; ICON * ICON * 4];
     for y in 0..ICON {
@@ -87,6 +95,11 @@ pub fn ability_icon(champ: u8, slot: u8) -> Vec<u8> {
                 // A gold corner at the top right.
                 let corner = (1.0 - u) + (1.0 - v) - 0.42;
                 c = mix(c, [1.0, 0.82, 0.4], coverage(corner, px));
+            }
+            if passive {
+                // Round: night past a ring of the family's colour.
+                c = mix(c, [0.006, 0.008, 0.014], coverage(0.84 - r, px));
+                c = mix(c, edge, coverage((r - 0.84).abs() - 0.035, px));
             }
             // Darker at the rim, as a slot's well is.
             let rim = ((u.abs().max(v.abs()) - 0.82) / 0.18).clamp(0.0, 1.0);
@@ -296,6 +309,28 @@ impl Mark {
             Reach::Blink => Mark::Star,
             Reach::OnSelf | Reach::World if friendly => Mark::Shield,
             Reach::OnSelf | Reach::World => Mark::Rise,
+        }
+    }
+
+    /// A passive's: by what it waits for.
+    fn passive(when: &When) -> Mark {
+        match when {
+            When::Ready { on: On::Unshielded, .. } | When::Seized { .. } | When::Guards { .. } => {
+                Mark::Shield
+            }
+            When::Ready { by, .. } => match by {
+                By::Still(_) => Mark::Star,
+                By::Walked(_) => Mark::Chevrons,
+                By::Cast(_) => Mark::Slash,
+                By::Unhurt(_) => Mark::Field,
+                By::Attacks(_) => Mark::Orb,
+            },
+            When::Marks { .. } => Mark::Blast(false),
+            When::Held { .. } => Mark::Blast(true),
+            When::Lit { .. } => Mark::Star,
+            When::Tolls { .. } => Mark::Field,
+            When::Takedown { .. } => Mark::Slash,
+            When::Burn { .. } | When::Stacks { .. } | When::Grows { .. } | When::Spreads { .. } => Mark::Rise,
         }
     }
 

@@ -16,13 +16,16 @@ use crate::units::{BuffKind, SEATS, Stats, team_of_seat};
 
 impl Match {
     /// A champion's stats now: base, growth to its level, its items' and augments' changes, its
-    /// buffs.
+    /// passive's stacks, its buffs.
     pub(crate) fn stats_of(&self, seat: usize) -> Stats {
         let now = self.tick;
         let c = &self.champs[seat];
         let def = c.def();
         let lvl = f32::from(c.level - 1);
-        let (b, g, m) = (def.base, def.growth, c.mods);
+        let (b, g, mut m) = (def.base, def.growth, c.mods);
+        if let Some(p) = c.passive_mods(now) {
+            m.add(&p);
+        }
         let u = &self.units[seat];
         Stats {
             max_hp: b.max_hp + g.max_hp * lvl + m.hp,
@@ -385,9 +388,6 @@ impl Match {
 
     /// An ability of `caster`'s hit `target`: its augments that answer that.
     pub(crate) fn ability_hit(&mut self, caster: usize, target: usize) {
-        if caster >= SEATS {
-            return;
-        }
         let now = self.tick;
         for k in 0..usize::from(self.champs[caster].n_aug) {
             if let Trigger::AbilityHit { cd, ops } =

@@ -789,6 +789,11 @@ fn match_status(
         })
         .count() as u32;
     status.set("enemy_mobile", mobile);
+    let p = ch.passive_shown(c.pred.tick);
+    status.set("passive", ch.passive_def().name);
+    status.set("passive_lit", p.lit);
+    status.set("passive_full", f64::from(p.full));
+    status.set("passive_count", p.count.map_or(0, u32::from));
     status.set("ranks", ch.ranks.iter().map(|r| r.to_string()).collect::<Vec<_>>().join(","));
     status.set(
         "cds",

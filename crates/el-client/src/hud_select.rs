@@ -12,8 +12,8 @@ use el_sim::units::{SEATS, TEAM_SIZE, team_of_seat};
 
 use crate::faces::{Face, face};
 use crate::hud::{
-    Act, BUTTON, BUTTON_GOLD, DIM, FRAME, FRAME_SOFT, GOLD, Icons, PANEL, TEXT, Tint, Tip, WELL, framed,
-    icon_image, initials, outline, prose, shade, text, title,
+    Act, BUTTON, BUTTON_GOLD, DIM, FRAME, FRAME_SOFT, GOLD, Icons, PANEL, PASSIVE, TEXT, Tint, Tip, WELL,
+    framed, icon_image, initials, outline, prose, shade, text, title,
 };
 use crate::session::{Phase, Session};
 use crate::skin::{self, plates};
@@ -249,7 +249,9 @@ fn setup(mut commands: Commands) {
         .id();
 
     // The champion held, in the middle: a band of its colour, its role, name and title, its kit.
-    let abilities: Vec<Entity> = (0..4)
+    // Its passive first, as wide as the rest but for its key.
+    let abilities: Vec<Entity> = [PASSIVE, 0, 1, 2, 3]
+        .into_iter()
         .map(|k| {
             let key = commands
                 .spawn((
@@ -262,7 +264,8 @@ fn setup(mut commands: Commands) {
                         ..default()
                     },
                     BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.8)),
-                    children![text(KEYS[k], 13.0, GOLD)],
+                    if k == PASSIVE { Visibility::Hidden } else { Visibility::Inherited },
+                    children![text(KEYS.get(k).copied().unwrap_or(""), 13.0, GOLD)],
                 ))
                 .id();
             let icon = commands
@@ -290,7 +293,7 @@ fn setup(mut commands: Commands) {
                 .spawn((
                     text("", 14.0, TEXT),
                     TextLayout::justify(Justify::Center),
-                    Node { max_width: px(104), ..default() },
+                    Node { max_width: px(94), ..default() },
                     Words::AbilityName(k),
                 ))
                 .id();
@@ -299,7 +302,8 @@ fn setup(mut commands: Commands) {
                     flex_direction: FlexDirection::Column,
                     align_items: AlignItems::Center,
                     row_gap: px(6),
-                    width: px(108),
+                    // (Five of them, and their gaps, to the card's inside.)
+                    width: px(94),
                     ..default()
                 })
                 .add_children(&[icon, name])
@@ -307,7 +311,7 @@ fn setup(mut commands: Commands) {
         })
         .collect();
     let kit = commands
-        .spawn(Node { column_gap: px(12), margin: UiRect::top(px(10)), ..default() })
+        .spawn(Node { column_gap: px(8), margin: UiRect::top(px(10)), ..default() })
         .add_children(&abilities)
         .id();
     let band = commands
@@ -527,6 +531,9 @@ fn words(session: Res<Session>, mut q: Query<(&Words, &mut Text)>) {
             Words::Role => mine.map_or(String::new(), |d| d.role.name().to_uppercase()),
             Words::Name => mine.map_or(String::new(), |d| d.name.into()),
             Words::Title => mine.map_or(String::new(), |d| d.title.into()),
+            Words::AbilityName(PASSIVE) => {
+                s.mine().and_then(def).map_or(String::new(), |d| d.passive.name.into())
+            }
             Words::AbilityName(k) => s.mine().map_or(String::new(), |c| ability(c, k as u8).name.into()),
             Words::BenchHead => {
                 if s.bench.is_empty() {

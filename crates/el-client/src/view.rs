@@ -102,6 +102,8 @@ pub(crate) struct UnitView {
     /// The shield's white stretch after the health, and a champion's ticks over both.
     pub(crate) shield: Entity,
     pub(crate) ticks: Entity,
+    /// A champion's: the player's own passive's mark on it, a strip over its bar.
+    pub(crate) mark: Option<Entity>,
     shown: Option<(Kind, u8, u8)>,
 }
 
@@ -131,6 +133,9 @@ struct FogImage {
     alpha: Vec<u8>,
     last: f64,
 }
+
+/// How far over a health bar a passive's mark stands (scene units).
+const MARK_OVER: f32 = 0.16;
 
 /// A health bar's width (scene units) and height above the ground, by kind.
 fn bar_of(kind: Kind) -> (f32, f32) {
@@ -307,6 +312,7 @@ fn setup_pools(
     // Opaque too: see-through, each bar's back was sorted among the rings and drawn alone, a draw
     // call a unit on screen.
     let bar_bg = opaque(&mut materials, Color::srgb(0.03, 0.035, 0.05));
+    let marked = opaque(&mut materials, Color::srgb(1.0, 0.72, 0.28));
     let ring_mesh = meshes.add(Annulus::new(0.85, 1.0));
     let bar_mesh = meshes.add(Rectangle::new(1.0, 0.13));
     let flat = Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2);
@@ -352,22 +358,37 @@ fn setup_pools(
                 Visibility::Hidden,
             ))
             .id();
-        commands
-            .spawn((
-                Transform::default(),
-                Visibility::Hidden,
-                UnitView {
-                    slot,
-                    body,
-                    ring: ring_e,
-                    bar,
-                    fill: fill_e,
-                    shield: shield_e,
-                    ticks,
-                    shown: None,
-                },
-            ))
-            .add_children(&[body, ring_e, bar, fill_e, shield_e, ticks]);
+        let mark = (slot < SEATS).then(|| {
+            commands
+                .spawn((
+                    Mesh3d(bar_mesh.clone()),
+                    MeshMaterial3d(marked.clone()),
+                    Transform::from_xyz(0.0, 2.4 + MARK_OVER, 0.01)
+                        .with_rotation(face)
+                        .with_scale(Vec3::new(0.5, 0.6, 1.0)),
+                    Visibility::Hidden,
+                ))
+                .id()
+        });
+        let mut view = commands.spawn((
+            Transform::default(),
+            Visibility::Hidden,
+            UnitView {
+                slot,
+                body,
+                ring: ring_e,
+                bar,
+                fill: fill_e,
+                shield: shield_e,
+                ticks,
+                mark,
+                shown: None,
+            },
+        ));
+        view.add_children(&[body, ring_e, bar, fill_e, shield_e, ticks]);
+        if let Some(mark) = mark {
+            view.add_child(mark);
+        }
     }
     let relic = materials.add(StandardMaterial {
         base_color: Color::srgb(0.4, 1.0, 0.5),
@@ -685,6 +706,14 @@ fn draw_units(
                 ..*t
             };
             t.set_if_neq(n);
+        }
+        // The player's passive's mark on it.
+        if let Some(mark) = uv.mark
+            && let Ok((_, _, mut v)) = parts.get_mut(mark)
+        {
+            let on = client
+                .is_some_and(|c| team != my_team && c.pred.champs[c.seat].passive_marks(i, c.pred.tick));
+            v.set_if_neq(if on { Visibility::Inherited } else { Visibility::Hidden });
         }
         // A champion's ticks: a mark each hundred, a heavy one each thousand.
         if let Ok((mut t, mut m, mut v)) = parts.get_mut(uv.ticks) {

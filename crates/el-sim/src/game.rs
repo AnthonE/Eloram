@@ -16,6 +16,7 @@ use crate::handle::Handle;
 use crate::map::{self, Map, VIS_H, VIS_WORDS};
 use crate::math::{self, Rng};
 use crate::missile::{MAX_MISSILES, Missile, Source};
+use crate::passive::PassiveState;
 use crate::path::PathScratch;
 use crate::storage::{BitSet, FixedVec, FreeList, boxed};
 use crate::ticks;
@@ -165,6 +166,7 @@ pub struct Champ {
     /// When each augment's trigger may fire again.
     pub aug_ready: [u32; 5],
     pub auto_hits: u16,
+    pub passive: PassiveState,
     pub intent: Intent,
     pub cast: Casting,
     pub dash: Dash,
@@ -205,6 +207,7 @@ impl Champ {
             screens_done: 0,
             aug_ready: [0; 5],
             auto_hits: 0,
+            passive: PassiveState::default(),
             intent: Intent::Idle,
             cast: Casting::default(),
             dash: Dash::default(),
@@ -586,6 +589,7 @@ impl Match {
         c.dash = Dash::default();
         c.immobile = [0; 4];
         c.immobile_n = 0;
+        c.passive = c.passive_respawned();
     }
 
     /// A minion of `team` at `pos`; `None` if the table is full.
@@ -671,6 +675,7 @@ impl Match {
         self.step_zones();
         mark(Phase::Missiles);
         self.augment_ticks();
+        self.passive_ticks();
         self.economy_tick();
         self.world_tick();
         self.practice_tick();
@@ -778,6 +783,14 @@ impl Match {
             h.u32(u32::from(c.cast.slot) | u32::from(c.cast.left) << 8);
             h.u32(u32::from(c.dash.active));
             h.vec2(c.dash.to);
+            let p = &c.passive;
+            h.f32(p.charge);
+            h.u32(u32::from(p.ready) | p.until << 1);
+            h.u32(p.next);
+            for m in &p.marks {
+                h.u32(u32::from(m.n) | m.until << 8);
+                h.u32(m.next);
+            }
         }
         for (i, m) in self.missiles.iter().enumerate() {
             if m.alive {
