@@ -135,7 +135,8 @@ units, of either team, gets 16% of missing health and mana (Mayhem: 22%).
 - **Combo Breaker**: a champion immobilised for 5 of the last 7 s is cleansed and immune to crowd
   control for 3 s.
 - **A headliner**: one match-wide modifier a game, drawn from the seed and shown as the match
-  starts: everyone faster, 40 haste for all, passive gold twice as fast, death timers halved,
+  starts: everyone faster, 40 haste for all, passive gold twice as fast, death timers halved
+  until 12:00 (past that a won fight has to buy the time to take a base),
   500 more health and 20 of each resist, or 20 attack damage and 40 ability power more
   (`el_sim::content::headliners`).
 - **The pool of augments** is about forty, a third of them a tier: stat changes, and ops on a

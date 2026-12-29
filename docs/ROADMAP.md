@@ -547,3 +547,30 @@ Seen and left: the scoreboard has no assists, minions or gold for the others (no
 protocol change); a champion on the Causeway is small and dark against the paving at the default
 height (a real GPU's picture should judge that, not SwiftShader's); Brun's and Brakka's faces are
 a profile and a three-quarter (their stances: a sitting in a pose of its own would square them).
+
+## 12. Two rules that weren't what they said
+
+Found by three thousand bot matches (random champions, every seed its own headliner), and by the
+first Gold screen of a match in the browser, which offered the three augments the numbers said it
+would. `CONTENT_VERSION` 7; nothing on the wire or in a checkpoint's layout.
+
+- **The augments offered were mostly the same few.** An offer was drawn as a place in the table of
+  42, then the next augment of the screen's tier from there: the tiers lie in runs, so whatever
+  came first after a run of the others took all of its draws. Keen Edge was on 81% of Silver
+  screens, Earthshaker on 77% of Prismatic ones, Venom on 67% of Gold ones, and most of each tier
+  on 7%. The draw is now among what fits, each as likely (three offers of fourteen: 21%), on a
+  reroll too, from the seed's key or the server's secret (`rules.rs`,
+  `a_tier_s_augments_are_offered_evenly`).
+- **Short Rest matches didn't end.** Halved to the end, a death at level 18 is 20 s, and crossing the
+  map takes about 30: the defenders were back before a won fight could take the base, and 33 of 51
+  such matches were still going at 40 minutes (4 of the other headliners' 189). Timers are now
+  halved until 12:00 and their own from there. A smaller cut kept to the end didn't do it (three
+  quarters: 6 of 60 unfinished).
+
+Measured after, on the same 240 seeds: 1 of Short Rest's 51 unfinished at 40 minutes, 3 of the
+others' 189. The golden bot match (seed 11) ends at 16:57.
+
+Seen and left: the few matches of any headliner still going at 40 minutes (about one in sixty); a
+full build by about 10:30 with thousands of gold and nothing to spend it on; and, between bots, the
+marksmen and enchanters far apart (Marret won 72%, Ulla 34%), some of it the bots', which never
+cast a heal or a shield on an ally.

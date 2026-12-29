@@ -235,7 +235,8 @@ impl Match {
         match v.kind {
             Kind::Champion => {
                 let seat = victim;
-                let respawn = self.headliner().respawn;
+                let h = self.headliner();
+                let respawn = if now < ticks(h.respawn_until) { h.respawn } else { 1.0 };
                 let c = &mut self.champs[seat];
                 c.deaths += 1;
                 c.dead_until = now + ticks(rules::death_secs(c.level) * respawn);

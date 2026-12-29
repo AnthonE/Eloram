@@ -284,6 +284,67 @@ fn every_champion_can_cast_every_ability_without_breaking_the_match() {
     }
 }
 
+/// Every augment of a tier is offered as often as any other, on a screen and on a reroll, drawn from
+/// the seed's key and from a server's secret. (They weren't: two of the fourteen Silver ones were on
+/// most Silver screens, and most of a tier on one screen in fourteen.)
+#[test]
+fn a_tier_s_augments_are_offered_evenly() {
+    let (mut m, mut s) = quiet([0; SEATS]);
+    for secret in [false, true] {
+        // Cards dealt, by tier, and how often each augment was one of them: first deal, reroll.
+        let mut cards = [[0u32; 3]; 2];
+        let mut seen = [[0u32; AUGMENTS.len()]; 2];
+        for seed in 0..1_500u64 {
+            m.reset(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15), [0; SEATS]);
+            if secret {
+                m.set_offer_secret(seed.wrapping_mul(0xD1B5_4A32_D192_ED03));
+            }
+            idle(&mut m, &mut s, 1);
+            for (k, reroll) in [false, true].into_iter().enumerate() {
+                if reroll {
+                    let mut inputs = [SeatInput::default(); SEATS];
+                    for input in &mut inputs {
+                        input.push(Order::Reroll { card: 0 });
+                    }
+                    m.step(&inputs, &mut s);
+                }
+                for c in &m.champs {
+                    let dealt = if reroll { &c.screen.offers[..1] } else { &c.screen.offers[..] };
+                    for &a in dealt {
+                        assert_eq!(AUGMENTS[usize::from(a)].tier as u8, c.screen.tier);
+                        cards[k][usize::from(c.screen.tier)] += 1;
+                        seen[k][usize::from(a)] += 1;
+                    }
+                }
+            }
+        }
+        for (cards, seen) in cards.iter().zip(&seen) {
+            for (a, &n) in AUGMENTS.iter().zip(seen) {
+                let of = AUGMENTS.iter().filter(|b| b.tier == a.tier).count() as f32;
+                let even = cards[a.tier as usize] as f32 / of;
+                assert!(even > 100.0, "enough cards to tell: {even}");
+                let share = n as f32 / even;
+                assert!((0.75..1.25).contains(&share), "{} is dealt {share:.2} of its share", a.name);
+            }
+        }
+    }
+}
+
+/// Short Rest is over in time for a won fight to end the match: with timers halved to the end, five
+/// of these eight were still going at 40 minutes.
+#[test]
+fn a_short_rest_match_ends() {
+    let unfinished = (0..8u64)
+        .filter(|&seed| {
+            let (mut m, mut s) = common::bot_match(seed);
+            m.set_headliner(headliner("Short Rest"));
+            common::run(&mut m, &mut s, ticks(40.0 * 60.0));
+            m.outcome.is_none()
+        })
+        .count();
+    assert!(unfinished <= 1, "{unfinished} of 8 never ended");
+}
+
 #[test]
 fn each_headliner_changes_what_it_says() {
     let (plain, _) = quiet([0; SEATS]);
@@ -313,11 +374,11 @@ fn each_headliner_changes_what_it_says() {
     let (fever, other) = (earned("Gold Fever"), earned("Clockwork"));
     assert!((fever - 2.0 * other).abs() < 0.5 && other > 30.0, "{fever} against {other}");
 
-    // Short Rest: half the death timer.
-    let dead_for = |name: &str| {
+    // Short Rest: half the death timer, until 12:00.
+    let dead_for = |name: &str, at: f32| {
         let (mut m, mut s) = quiet([0; SEATS]);
         m.set_headliner(headliner(name));
-        m.tick = ticks(16.0);
+        m.tick = ticks(at);
         bench_others(&mut m, &[0]);
         place(&mut m, 0, map::spawn_point(DUSK, 0));
         let mut t = 0;
@@ -328,8 +389,10 @@ fn each_headliner_changes_what_it_says() {
         }
         m.champs[0].dead_until - m.tick
     };
-    let (short, full) = (dead_for("Short Rest"), dead_for("Clockwork"));
+    let (short, full) = (dead_for("Short Rest", 16.0), dead_for("Clockwork", 16.0));
     assert!(short.abs_diff(full / 2) <= 1, "{short} ticks against {full}");
+    let late = dead_for("Short Rest", 12.0 * 60.0);
+    assert!(late.abs_diff(full) <= 1, "{late} ticks from 12:00 against {full}");
     assert!(full.abs_diff(ticks(rules::death_secs(3))) <= 1);
 }
 
