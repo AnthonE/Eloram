@@ -183,6 +183,9 @@ standby takes a room over on the old clock's timeline. Riot built the same thing
   goes out.
 - **Every event has a team rule, with no catch-all.** A missile from a caster you can't see first
   appears where it enters your vision, with no owner, so it cannot place its caster.
+- **One name is told unseen: who killed a champion.** The kill feed, the scoreboard and the score are
+  everyone's, as League's are, and are counted from it; it says who, never where. Anything else's
+  death names its killer only to a team that sees them.
 - **A team's cooldowns are its own.** Whether a champion's ultimate is ready (`flags::ULT_READY`,
   for the ally frames) is set only in the record its own team is sent.
 - **A team's word is its own.** A ping goes to the pinger's team, naming a unit only if the team
@@ -192,7 +195,7 @@ standby takes a room over on the old clock's timeline. Riot built the same thing
 - The client draws fog from the same precomputed table, so the fog on screen is exactly the fog the
   server enforces.
 - A test decodes every datagram every client gets and fails if any record or event names an enemy
-  the server's vision didn't show that team on that tick.
+  the server's vision didn't show that team on that tick (but for a champion's killer, above).
 - **The seed stays on the server.** Every seat's augment offers follow from it, so a player is told
   only what it decides for everyone: the augment screens' tiers and the headliner
   (`ToClient::Match`; `Match::told` builds the client's copies). A seat's own offers come in its

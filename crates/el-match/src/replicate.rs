@@ -297,9 +297,6 @@ impl Replica {
                 set(&mut self.told, i, false);
             }
         });
-        let shown = |i: u16, sees: &dyn Fn(u16) -> bool| {
-            if usize::from(i) < SEATS || sees(i) { i as u8 } else { HIDDEN }
-        };
         for e in m.events.as_slice() {
             match *e {
                 // Seen doing it.
@@ -351,11 +348,15 @@ impl Replica {
                         });
                     }
                 }
-                // A champion's death is the kill feed's, everyone's; anything else's, the seat's
-                // only if it knew of it.
+                // A champion's death is the kill feed's and the score's, everyone's, and so is the
+                // champion who did it, seen or not (the one name told unseen: never where they
+                // are). Anything else's, the seat's only if it knew of it, its killer's if seen.
                 Event::Death { unit, killer } => {
-                    if usize::from(unit) < SEATS || self.knows(usize::from(unit)) {
-                        self.queue(WireEvent::Death { unit: unit as u8, killer: shown(killer, &sees) });
+                    let champion = usize::from(unit) < SEATS;
+                    if champion || self.knows(usize::from(unit)) {
+                        let named = sees(killer) || (champion && usize::from(killer) < SEATS);
+                        let killer = if named { killer as u8 } else { HIDDEN };
+                        self.queue(WireEvent::Death { unit: unit as u8, killer });
                     }
                 }
                 // Champions' respawns and levels are on the scoreboard: everyone's.
