@@ -13,6 +13,12 @@ change to a golden hash.
 
 - **Ten seats**, two teams of five: Dawn and Dusk. Empty seats take bots, which play through the
   same orders as people.
+- **The bots play for their team** (`el_sim::bot`), on what it sees and no more. A heal, a shield or a
+  gift goes to the ally who needs it before anything goes at an enemy. An enchanter picks a carry (a
+  marksman, else a mage; a second enchanter the second), stands at their side in a fight, answers
+  whoever comes at them and gives no chase; between fights it pushes with everyone. A tank turns back
+  for a carry who's dived. Two champions up, they finish the structure in front of them, whoever is
+  back to defend it.
 - **The draw**: ten different champions are dealt from the pool, one a seat, and a champion select
   of 20 s follows (`--select-secs`). A reroll sends yours to your team's bench and deals you one no
   one holds. Rerolls are banked across matches, as League's are: a signed-in wallet holds two at

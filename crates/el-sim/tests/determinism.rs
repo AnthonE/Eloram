@@ -13,9 +13,9 @@ use el_sim::ticks;
 
 /// Hash after two minutes of a bot match: the first waves, the first fights (update deliberately
 /// when the sim changes).
-const GOLDEN: u64 = 0xfe79_1126_dfa2_6fca;
+const GOLDEN: u64 = 0xa8e2_60ad_eb6f_638b;
 /// Hash of a whole bot match, at the tick its nexus fell, and that tick.
-const MATCH_GOLDEN: (u64, u32) = (0xb826_b330_3aef_2f43, 24_707);
+const MATCH_GOLDEN: (u64, u32) = (0x7d86_4552_5fcf_b273, 30_529);
 
 fn two_minutes() -> u64 {
     let (mut m, mut s) = common::bot_match(7);

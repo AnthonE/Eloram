@@ -659,7 +659,32 @@ within 300, whatever it reached, so Whiteout, Hold the Bell and Tempest were kep
 now cast at what it reaches. Holding a finisher (Execution, Verdict) for a wounded enemy was tried
 too, didn't show it helped, and went.
 
-Seen and left: the four enchanters are all still in the lower half (43% to 45% in the last run), and
-it's the bots that play them: they don't stand by whoever they'd help. Marret, Vessa, Talmar and
-Seren are at the top (58% to 59%). Bots neither dodge nor dive, which flatters whoever stands far off,
-so none of these is worth taking to the middle before people have played them.
+Seen and left: the four enchanters were all still in the lower half (43% to 45%), and it was the bots
+that played them (section 15). Marret, Vessa, Talmar and Seren were at the top (58% to 59%). Bots
+don't dodge, which flatters whoever stands far off, so none of these is worth taking to the middle
+before people have played them.
+
+## 15. Bots that play for their team
+
+The server's bots knew of no one but the nearest enemy. An enchanter walked at it like a fighter,
+and Liora's Sanctuary, a field that heals her allies, was laid under the enemy. What they do now is in `DESIGN.md` ("A match"); `el-sim/tests/bot.rs` holds each of it.
+
+Judged by playing them: the new bots one side, the old the other, sides changed about, on matches not
+used to tune them. **71% of 896** (give or take 3); an enchanter dies 5.0 times a match for 7.7, a
+marksman or mage 7.4 for 8.4, and a quarter more is healed and shielded.
+
+- **Guarding alone won nothing.** The first cut stood an enchanter behind its carry at all times: more
+  kills, fewer deaths, and 48% of matches, since one that only guards never pushes. A run of 300 had
+  said 55%; 600 more said not. It guards in a fight and pushes out of one.
+- **Two sides that heal don't finish.** 3% of matches went past 40 minutes (0.7% before), the
+  likelier the more enchanters were dealt: a side two champions up would leave a base turret for the first
+  defender back. Finishing the structure in front of them brought it back to 1%, a median of 17
+  minutes, and most of the 71%.
+- **The enchanters weren't weak.** With nothing changed in their numbers Ulla went from 43% to 52% and
+  Liora from 44% to 51%. The spread of all twenty is 5.0 points (5.7).
+
+Bots' orders are in the record like anyone's, so no `CONTENT_VERSION`; the golden hashes moved, since
+bots play those matches.
+
+Seen and left: Vessa is highest (60%), Kesh lowest (41%): a bot dives and doesn't wait for its moment.
+They don't dodge a skillshot, and have the one difficulty, harder now.

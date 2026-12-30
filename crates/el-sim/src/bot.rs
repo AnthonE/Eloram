@@ -1,13 +1,17 @@
 //! A scripted brain for a seat: what fills empty seats, and what plays the test matches. It gives
 //! orders, as a person's client does, from what its team sees, nothing more; so it is fair, and the
 //! record holds its orders like anyone's.
+//!
+//! It plays for its team by its role: what helps an ally goes to the one who needs it, before what
+//! hurts an enemy ([`help`]); an enchanter stands behind a carry and answers whoever comes at them
+//! ([`ward`]); a tank turns back for one who's dived ([`diver`]).
 
 use el_proto::{Aim, Order, UnitRef};
 use glam::Vec2;
 
 use crate::content::champions::ability;
 use crate::content::items::{self, ITEMS};
-use crate::content::{Effect, Filter, Role, Target};
+use crate::content::{AbilityDef, Effect, Filter, Op, Role, Target};
 use crate::game::{Match, SeatInput};
 use crate::map;
 use crate::math;
@@ -19,8 +23,23 @@ pub const THINK_EVERY: u32 = 6;
 const ENGAGE: f32 = 1_100.0;
 /// Under this share of health, it backs off to heal (`think`).
 const RETREAT: f32 = 0.25;
-/// An ally under this share of health is worth a heal or a shield.
-const HELP: f32 = 0.7;
+/// An ally under this share of health is worth a heal; under [`COVER`], in a fight, a shield; under
+/// [`SAVE`], an ultimate.
+const HELP: f32 = 0.75;
+const COVER: f32 = 0.9;
+const SAVE: f32 = 0.5;
+/// An enemy champion this near an ally is a fight.
+const FIGHT: f32 = 900.0;
+/// How far an enchanter looks for a carry to stand by; in a fight, how far behind them it stands and
+/// how far from there it strays to attack; out of one, how far they may get from it.
+const WARD: f32 = 2_500.0;
+const BEHIND: f32 = 100.0;
+const STRAY: f32 = 600.0;
+const LEASH: f32 = 900.0;
+/// A structure this far past its reach is as good as in it, once a fight's won.
+const CLOSE: f32 = 200.0;
+/// An enemy champion this near a carry is on them.
+const ON: f32 = 450.0;
 
 /// What each champion builds, in order (items' indices), by its role: its big items, one of each.
 fn build(def: u8) -> &'static [u8] {
@@ -160,44 +179,80 @@ pub fn think(m: &Match, seat: usize, out: &mut SeatInput) {
         }
         return;
     }
-    // A fight: the nearest enemy champion it can see.
-    let enemy = (0..SEATS)
-        .filter(|&e| m.attackable(team, e))
-        .map(|e| (math::distance(me.pos, m.units[e].pos), e))
-        .filter(|&(d, _)| d <= ENGAGE)
-        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-    if let Some((dist, e)) = enemy {
+    // Its team first: a heal, a shield, a gift to whoever needs it.
+    if let Some(o) = help(m, seat) {
+        out.push(o);
+        return;
+    }
+    // Up two champions or more (or the enemy's all down): a won fight, to be ended on their foremost
+    // structure that can be hit, wave or not, as players do. (Deaths are everyone's news.)
+    let alive = |t: u8| (0..SEATS).filter(|&s| team_of_seat(s) == t && m.units[s].alive).count();
+    let (ours, theirs) = (alive(team), alive(1 - team));
+    let goal = (theirs == 0 || ours >= theirs + 2)
+        .then(|| {
+            [
+                structure::OUTER,
+                structure::INHIB_TURRET,
+                structure::INHIBITOR,
+                structure::NEXUS_TURRET_A,
+                structure::NEXUS_TURRET_B,
+                structure::NEXUS,
+            ]
+            .into_iter()
+            .map(|k| structure_slot(1 - team, k))
+            .find(|&i| m.units[i].alive && m.exposed(i))
+        })
+        .flatten();
+    // Whom it stands by, and where in a fight.
+    let ward = ward(m, seat);
+    let post = ward.map(|w| m.map.snap(m.units[w].pos - Vec2::new(forward * BEHIND, 0.0)));
+    // A fight: whoever is on a carry it answers for, or else the nearest enemy champion it can see.
+    let enemy = diver(m, seat, ward).or_else(|| nearest_foe(m, seat, me.pos, ENGAGE));
+    if let Some(e) = enemy {
+        let them = &m.units[e];
+        let dist = math::distance(me.pos, them.pos);
         if let Some(o) = cast_at(m, seat, e, dist) {
             out.push(o);
             return;
         }
-        let them = &m.units[e];
+        // The fight's won and the structure's before it: whoever is back to defend it doesn't draw
+        // it off.
+        if let Some(i) = goal
+            && m.attackable(team, i)
+            && m.in_range(seat, i, me.stats.range + CLOSE)
+        {
+            out.push(Order::Attack { unit: unit_ref(m, i) });
+            return;
+        }
+        // Standing by someone, it attacks what comes in reach and never goes after it.
+        if let Some(post) = post {
+            let reach = me.stats.range + me.radius + them.radius;
+            if dist <= reach && math::distance(me.pos, post) <= STRAY {
+                out.push(Order::Attack { unit: unit_ref(m, e) });
+                return;
+            }
+        }
         let braver = me.hp / me.stats.max_hp >= them.hp / them.stats.max_hp - 0.15;
-        if braver || dist <= me.stats.range + me.radius + them.radius {
+        if post.is_none() && (braver || dist <= me.stats.range + me.radius + them.radius) {
             out.push(Order::Attack { unit: unit_ref(m, e) });
             return;
         }
     }
-    // Up two champions or more (or the enemy's all down): press on to their foremost structure
-    // that can be hit, wave or not, as players end a won fight. (Deaths are everyone's news.)
-    let alive = |t: u8| (0..SEATS).filter(|&s| team_of_seat(s) == t && m.units[s].alive).count();
-    let (ours, theirs) = (alive(team), alive(1 - team));
-    if theirs == 0 || ours >= theirs + 2 {
-        let target = [
-            structure::OUTER,
-            structure::INHIB_TURRET,
-            structure::INHIBITOR,
-            structure::NEXUS_TURRET_A,
-            structure::NEXUS_TURRET_B,
-            structure::NEXUS,
-        ]
-        .into_iter()
-        .map(|k| structure_slot(1 - team, k))
-        .find(|&i| m.units[i].alive && m.exposed(i));
-        if let Some(i) = target {
-            out.push(Order::AttackMove { to: m.map.snap(m.units[i].pos) }.quantized());
+    // Back to its place in a fight, or when they've got away from it. Else it pushes with them: a
+    // side that only guards never wins.
+    if let Some(to) = post {
+        let far = math::distance(me.pos, to);
+        if far > LEASH || (enemy.is_some() && far > 100.0) {
+            out.push(Order::Move { to }.quantized());
             return;
         }
+        if enemy.is_some() {
+            return;
+        }
+    }
+    if let Some(i) = goal {
+        out.push(Order::AttackMove { to: m.map.snap(m.units[i].pos) }.quantized());
+        return;
     }
     // No fight: behind the wave's front, or at the turret waiting for one.
     let front = (FIRST_MINION..MAX_UNITS)
@@ -213,6 +268,125 @@ pub fn think(m: &Match, seat: usize, out: &mut SeatInput) {
     if math::distance(me.pos, to) > 120.0 || front.is_some() {
         out.push(Order::AttackMove { to }.quantized());
     }
+}
+
+/// The enemy champion nearest `at` that `seat`'s team sees, within `radius`.
+fn nearest_foe(m: &Match, seat: usize, at: Vec2, radius: f32) -> Option<usize> {
+    let team = team_of_seat(seat);
+    (0..SEATS)
+        .filter(|&e| m.attackable(team, e))
+        .map(|e| (math::distance(at, m.units[e].pos), e))
+        .filter(|&(d, _)| d <= radius)
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+        .map(|(_, e)| e)
+}
+
+fn role(m: &Match, seat: usize) -> Role {
+    m.champs[seat].def().role
+}
+
+/// Whom an enchanter stands by: the living ally near enough who does the most from the back (a
+/// marksman, else a mage, else whoever fights). A team's second enchanter takes its second.
+fn ward(m: &Match, seat: usize) -> Option<usize> {
+    if role(m, seat) != Role::Enchanter {
+        return None;
+    }
+    let team = team_of_seat(seat);
+    let mates = || (0..SEATS).filter(move |&s| team_of_seat(s) == team && m.units[s].alive);
+    let nth = mates().filter(|&s| s < seat && role(m, s) == Role::Enchanter).count();
+    let worth = |s: usize| match role(m, s) {
+        Role::Marksman => 0,
+        Role::Mage => 1,
+        Role::Assassin | Role::Fighter => 2,
+        Role::Tank => 3,
+        Role::Enchanter => 4,
+    };
+    let at = m.units[seat].pos;
+    let near =
+        || mates().filter(|&s| role(m, s) != Role::Enchanter && math::distance(at, m.units[s].pos) <= WARD);
+    // The nth of them by worth (their seat settling a tie), or the last there is.
+    let after = |last: Option<usize>| {
+        near().filter(|&s| last.is_none_or(|l| (worth(s), s) > (worth(l), l))).min_by_key(|&s| (worth(s), s))
+    };
+    let mut w = after(None)?;
+    for _ in 0..nth {
+        w = after(Some(w)).unwrap_or(w);
+    }
+    Some(w)
+}
+
+/// The enemy champion on a carry this seat answers for: an enchanter's ward, or for a tank any
+/// marksman, mage or enchanter of its team it can get to.
+fn diver(m: &Match, seat: usize, ward: Option<usize>) -> Option<usize> {
+    let at = m.units[seat].pos;
+    if let Some(w) = ward {
+        return nearest_foe(m, seat, m.units[w].pos, ON)
+            .filter(|&e| math::distance(at, m.units[e].pos) <= ENGAGE);
+    }
+    if role(m, seat) != Role::Tank {
+        return None;
+    }
+    let team = team_of_seat(seat);
+    (0..SEATS)
+        .filter(|&s| s != seat && team_of_seat(s) == team && m.units[s].alive)
+        .filter(|&s| matches!(role(m, s), Role::Marksman | Role::Mage | Role::Enchanter))
+        .filter_map(|s| nearest_foe(m, seat, m.units[s].pos, ON))
+        .map(|e| (math::distance(at, m.units[e].pos), e))
+        .filter(|&(d, _)| d <= ENGAGE)
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+        .map(|(_, e)| e)
+}
+
+/// How far from the caster an ability for allies helps one, if it is one.
+fn helps(a: &AbilityDef) -> Option<f32> {
+    match (a.target, a.effect) {
+        (Target::Ally, _) => Some(a.range),
+        (Target::Caster, Effect::Area { radius, filter: Filter::Allies, .. })
+        | (Target::Caster, Effect::Zone { radius, filter: Filter::Allies, .. }) => Some(radius),
+        (_, Effect::Area { filter: Filter::Allies, .. })
+        | (_, Effect::Zone { filter: Filter::Allies, .. }) => Some(a.range),
+        _ => None,
+    }
+}
+
+/// An ability of `seat`'s for its team, on whoever in reach has the least of their health left, if
+/// they need it: a heal when they're hurt (out of a fight, only with mana to spare), a shield when
+/// they're in a fight, anything else it gives as a fight begins; an ultimate to save them.
+fn help(m: &Match, seat: usize) -> Option<Order> {
+    let c = &m.champs[seat];
+    let me = &m.units[seat];
+    for slot in [3u8, 1, 2, 0] {
+        let rank = c.ranks[usize::from(slot)];
+        let a = ability(c.def, slot);
+        let Some(reach) = helps(a) else { continue };
+        if rank == 0 || c.ready[usize::from(slot)] > m.tick || me.mana < a.cost[usize::from(rank - 1)] {
+            continue;
+        }
+        let Some(t) = hurt_ally(m, seat, reach, f32::INFINITY) else { continue };
+        let them = &m.units[t];
+        let left = them.hp / them.stats.max_hp;
+        let fight = nearest_foe(m, seat, them.pos, FIGHT).is_some();
+        let gives = |f: fn(&Op) -> bool| a.effect.ops().iter().any(f);
+        let worth = if slot == 3 {
+            fight && left < SAVE
+        } else if gives(|o| matches!(o, Op::Heal { .. })) {
+            left < HELP && (fight || me.mana > me.stats.max_mana * 0.5)
+        } else if gives(|o| matches!(o, Op::Shield { .. })) {
+            fight && left < COVER
+        } else {
+            fight
+        };
+        if !worth {
+            continue;
+        }
+        let aim = match a.target {
+            Target::Ally | Target::Enemy => Aim::Unit(unit_ref(m, t)),
+            Target::Point | Target::Dir => Aim::Point(them.pos),
+            Target::Caster => Aim::None,
+        };
+        return Some(Order::Cast { slot, aim }.quantized());
+    }
+    None
 }
 
 /// The champion of `seat`'s team (itself among them) with the least of its health left, within
@@ -247,7 +421,8 @@ fn cast_at(m: &Match, seat: usize, e: usize, dist: f32) -> Option<Order> {
             continue;
         }
         let a = ability(c.def, slot);
-        if me.mana < a.cost[usize::from(rank - 1)] {
+        // (What's for its team is `help`'s.)
+        if me.mana < a.cost[usize::from(rank - 1)] || helps(a).is_some() {
             continue;
         }
         // Lead a moving target by the time the missile (or the windup) takes to get there.
@@ -264,19 +439,6 @@ fn cast_at(m: &Match, seat: usize, e: usize, dist: f32) -> Option<Order> {
             Target::Caster if dist <= around(a.effect) || (slot == 1 && me.hp < me.stats.max_hp * 0.6) => {
                 Order::Cast { slot, aim: Aim::None }
             }
-            // What helps the team around it, once one of them is hurt.
-            Target::Caster => match a.effect {
-                Effect::Area { radius, filter: Filter::Allies, .. }
-                    if hurt_ally(m, seat, radius, HELP).is_some() =>
-                {
-                    Order::Cast { slot, aim: Aim::None }
-                }
-                _ => continue,
-            },
-            Target::Ally => match hurt_ally(m, seat, a.range, HELP) {
-                Some(t) => Order::Cast { slot, aim: Aim::Unit(unit_ref(m, t)) },
-                None => continue,
-            },
             _ => continue,
         };
         return Some(order.quantized());
