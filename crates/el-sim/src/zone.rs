@@ -132,10 +132,7 @@ impl Match {
                     Filter::Allies => u.team == z.team && j < SEATS,
                 };
                 if hits {
-                    self.apply_ops(owner, j, ops, z.rank, z.source);
-                    if z.filter == Filter::Enemies {
-                        self.ability_hit(owner, j);
-                    }
+                    self.ability_ops(owner, j, ops, z.rank, z.source);
                 }
             }
             if z.period == 0 || now + z.period > z.end {

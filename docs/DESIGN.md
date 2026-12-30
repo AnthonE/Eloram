@@ -13,6 +13,12 @@ change to a golden hash.
 
 - **Ten seats**, two teams of five: Dawn and Dusk. Empty seats take bots, which play through the
   same orders as people.
+- **The bots play for their team** (`el_sim::bot`), on what it sees and no more. A heal, a shield or a
+  gift goes to the ally who needs it before anything goes at an enemy. An enchanter picks a carry (a
+  marksman, else a mage; a second enchanter the second), stands at their side in a fight, answers
+  whoever comes at them and gives no chase; between fights it pushes with everyone. A tank turns back
+  for a carry who's dived. Two champions up, they finish the structure in front of them, whoever is
+  back to defend it.
 - **The draw**: ten different champions are dealt from the pool, one a seat, and a champion select
   of 20 s follows (`--select-secs`). A reroll sends yours to your team's bench and deals you one no
   one holds. Rerolls are banked across matches, as League's are: a signed-in wallet holds two at
@@ -84,6 +90,25 @@ units, of either team, gets 16% of missing health and mana (Mayhem: 22%).
   control (stun, root, slow, silence, airborne), knockbacks, dashes, missiles, areas, zones, reveals,
   cooldown changes. So is every augment and every item. A champion needs code of its own only for
   what the effects can't say.
+- **A passive** is a rule the champion always plays by: something it waits for, and what it then does
+  (`el_sim::content::passives`, the same effects as an ability's; `el_sim::passive` runs them). It
+  has no rank to buy: its values go up at levels 6, 9, 12 and 15. No two champions wait for the same
+  thing, and a passive never sets off another. By what they ask of the player:
+  - *readied, then spent*: Vessa stands still, Sefa moves, Talmar and Torek cast, Marret lands three
+    attacks, and the next attack hits harder (Torek's twice over on a structure); Oda walks up a
+    shield for whoever is most hurt when she next casts; Seren goes unhurt for her next ability,
+    Brakka for a shield;
+  - *on the enemy*: Orrin's second ability on the same champion bursts; Nimra hits harder on one
+    already slowed or held; Mira's burn; what Liora hits is lit, and an ally's attack takes the
+    light, for damage and a heal;
+  - *in the fight*: Vire's attack grows with each hit until the hits stop; Hollis answers the fifth blow
+    on everyone near; Gorum braces when he's held; Pell shields an ally in trouble; what Ulla heals
+    spreads to another;
+  - *on a kill or an assist*: Kesh has Shadow Step back and is healed, Sable has half her cooldowns
+    back and is paid, Brun keeps a little attack damage and armour for good.
+  The HUD shows it left of Q, round in its ring: lit while it waits to be spent, filling while it's
+  on its way, its count at the corner; an enemy it has marked has a strip over its health bar, which
+  only its owner sees. Champion select shows it with the kit.
 - **Summoner spells**: two a champion, the same two for everyone. D is Blink: there at once, a
   short way. F is Tag: a thrown snowball that, on a hit, lets you dash to its target while the tag
   lasts.
@@ -135,7 +160,8 @@ units, of either team, gets 16% of missing health and mana (Mayhem: 22%).
 - **Combo Breaker**: a champion immobilised for 5 of the last 7 s is cleansed and immune to crowd
   control for 3 s.
 - **A headliner**: one match-wide modifier a game, drawn from the seed and shown as the match
-  starts: everyone faster, 40 haste for all, passive gold twice as fast, death timers halved,
+  starts: everyone faster, 40 haste for all, passive gold twice as fast, death timers halved
+  until 12:00 (past that a won fight has to buy the time to take a base),
   500 more health and 20 of each resist, or 20 attack damage and 40 ability power more
   (`el_sim::content::headliners`).
 - **The pool of augments** is about forty, a third of them a tier: stat changes, and ops on a

@@ -547,3 +547,144 @@ Seen and left: the scoreboard has no assists, minions or gold for the others (no
 protocol change); a champion on the Causeway is small and dark against the paving at the default
 height (a real GPU's picture should judge that, not SwiftShader's); Brun's and Brakka's faces are
 a profile and a three-quarter (their stances: a sitting in a pose of its own would square them).
+
+## 12. Two rules that weren't what they said
+
+Found by three thousand bot matches (random champions, every seed its own headliner), and by the
+first Gold screen of a match in the browser, which offered the three augments the numbers said it
+would. `CONTENT_VERSION` 7; nothing on the wire or in a checkpoint's layout.
+
+- **The augments offered were mostly the same few.** An offer was drawn as a place in the table of
+  42, then the next augment of the screen's tier from there: the tiers lie in runs, so whatever
+  came first after a run of the others took all of its draws. Keen Edge was on 81% of Silver
+  screens, Earthshaker on 77% of Prismatic ones, Venom on 67% of Gold ones, and most of each tier
+  on 7%. The draw is now among what fits, each as likely (three offers of fourteen: 21%), on a
+  reroll too, from the seed's key or the server's secret (`rules.rs`,
+  `a_tier_s_augments_are_offered_evenly`).
+- **Short Rest matches didn't end.** Halved to the end, a death at level 18 is 20 s, and crossing the
+  map takes about 30: the defenders were back before a won fight could take the base, and 33 of 51
+  such matches were still going at 40 minutes (4 of the other headliners' 189). Timers are now
+  halved until 12:00 and their own from there. A smaller cut kept to the end didn't do it (three
+  quarters: 6 of 60 unfinished).
+
+Measured after, on the same 240 seeds: 1 of Short Rest's 51 unfinished at 40 minutes, 3 of the
+others' 189. The golden bot match (seed 11) ends at 16:57.
+
+Seen and left: the few matches of any headliner still going at 40 minutes (about one in sixty); a
+full build by about 10:30 with thousands of gold and nothing to spend it on; and, between bots, the
+marksmen and enchanters far apart (Marret won 72%, Ulla 34%), some of it the bots', which never
+cast a heal or a shield on an ally.
+
+## 13. Passives
+
+`DESIGN.md` gave every champion a passive and the sim had none: kits were four abilities out of the
+same eight effects. Now each has one (`DESIGN.md`, "Champions"), as data like the abilities
+(`content/passives.rs`), run by `passive.rs`: twelve kinds of trigger, most of them things the
+game had no way to say before (standing still, walking, marks that burst, burns, stacks). `CONTENT_VERSION` 8, `snapshot::VERSION` 4, protocol 9 (the owner's state has nineteen fields
+more; a passive's damage, heals and shields go as `Source::Passive`, in a code that was free).
+
+- **Where it runs.** What comes of a champion's own walking, standing, casting and swinging is in its
+  own tick, so the owner's prediction has it; what answers others (a guard, a toll, a burn's pulses)
+  is the server's. A passive's own hits are never an ability's hit, an attack or a blow that counts,
+  so nothing sets itself off. One place now does an ability's ops and then what answers its hit
+  (`Match::ability_ops`), where five did.
+- **Played** (`el-sim/tests/passives.rs`): a test a champion, of what sets its passive off and what
+  doesn't.
+- **The server's bots help their team.** They cast heals and shields on themselves only, so three
+  enchanters' passives would never have fired in their hands; they now go to the most hurt ally in
+  reach, and what helps the team around them is cast when one of it is hurt.
+- **Tuned on what each does**, not on who wins (a passive isn't where a kit is put right): firings a
+  minute and its share of what its champion deals, over bot matches. The first cut had three that
+  hardly happened: Orrin's burst wanted three abilities on one champion in five seconds (one every
+  two minutes; now two in eight), Liora's light came only from Bind (now from her attacks too), and
+  Vire's stacks went out between hits.
+
+Measured, 700 bot matches: a median of 16.8 minutes, 6 unfinished at 40. The winners between bots are
+nearer each other but for the top three, whose kits were ahead before (the same bots without
+passives: 36% to 69%; with: 40% to 65%, and Marret at 76%).
+
+Seen and left: Marret, Vessa and Talmar want their base numbers looked at; the enemy isn't shown that
+a passive is readied (Vessa's next shot looks like any other until it lands); the passives' hits wear
+their family's impact, not one of their own, and aren't on the fx stage.
+
+## 14. Marret, Vessa and Talmar
+
+The three that won most between bots, brought back to the rest (`CONTENT_VERSION` 9). Each was found
+out of line with its peers somewhere in particular, by what it dealt a minute and to what:
+
+- **Marret**: Salvo fell nine times at a fifth of her attack damage each: 180% over an area, from
+  1,400 away (only Sefa's Tempest, around herself, adds up to as much): 90% now, and less a fall.
+  Range 575 to 525, a little off her attacks, Ricochet 110% to 85%.
+- **Vessa**: 640 health and 100 a level at a mage's range, more than any other champion there: 590
+  and 90. Range 550 to 525. Piercing Bolt, through everyone every five seconds, 100% to 85%.
+- **Talmar**: every ability hits all in its way, the most wave cleared of anyone: Backwash, Riptide and
+  Breaker each a little less. His attacks, the most of what he deals, 64 and 3.5 a level to 61 and
+  3.1; 30 health and 6 a level off.
+
+Bot matches, dealt as a match deals, each champion's strength fitted from who was on both sides
+(about 1,050 before and 1,390 after, give or take 4 points): Marret 68% to 59%, Vessa 67% to 61%,
+Talmar 59% to 58%, a median of 17 minutes to 18.
+
+What moved them wasn't what was expected, and is worth knowing for the next: between bots a
+marksman's wins follow their **range** (75 units is about ten points) and hardly its damage, since a bot
+walks to its range and stands there; Talmar's followed his attacks, not his abilities or his health.
+300 matches can't tell 56% from 65%, and dealing the three into every match hid what one marksman is
+worth when the other side has none: over a thousand, dealt as they are.
+
+Then **Torek**, level with the highest once those three came down (`CONTENT_VERSION` 10). Shell was
+the most any ability but an ultimate dealt to champions a minute, and what he won with: his range
+(600 to 525) and Bombardment, cut to try them, moved nothing. 70 and 40 a rank to 60 and 30, 60% of
+ability power to 50%, 7 to 5 s to 8 to 6, thrown 1,100 to 1,000. 61% to 58% (1,390 matches each,
+give or take 3).
+
+Then **the five lowest** (`CONTENT_VERSION` 11), each given more of what its kit is for, and of what
+moved it when tried: damage, a body, attacks and help, one at a time.
+
+- **Ulla**: Bloom 70 and 30 a rank to 90 and 40, 40% to 50% of ability power; Thorns 30 to 40 of each.
+  41% to 45%.
+- **Vire**: Sweep a little harder, 20 health and 5 a level. Close In more often made it worse: it
+  only dives the sooner. 42% to 46%.
+- **Oda**: Road Stone and Hearth more, Long Road's shield 100/160/220 to 130/200/270, attacks 56 to 60
+  and a little faster, 15 health. 42% to 44%.
+- **Mira**: Glow's gift to the team, 30 ability power and 15 attack damage to 45 and 22. 43% to 45%.
+- **Nimra**: Whiteout reached 450 round a mage who fights at 525 with no dash: 550 now. Rime 10 and 6
+  a pulse to 16 and 8; Shard, Cold Snap's root and her health a little up. 42% to 48%.
+
+(About 4,000 matches before and 5,000 after, give or take 2 points; Nimra's after from 1,388, give or
+take 3.) The spread of all twenty, as one standard deviation, is 8.1 points with the passives' first
+numbers, 6.5 with the top four brought down, 5.7 now.
+
+On the way, a fault in the server's bots: they cast whatever goes off around them only with an enemy
+within 300, whatever it reached, so Whiteout, Hold the Bell and Tempest were kept for a brawl. They
+now cast at what it reaches. Holding a finisher (Execution, Verdict) for a wounded enemy was tried
+too, didn't show it helped, and went.
+
+Seen and left: the four enchanters were all still in the lower half (43% to 45%), and it was the bots
+that played them (section 15). Marret, Vessa, Talmar and Seren were at the top (58% to 59%). Bots
+don't dodge, which flatters whoever stands far off, so none of these is worth taking to the middle
+before people have played them.
+
+## 15. Bots that play for their team
+
+The server's bots knew of no one but the nearest enemy. An enchanter walked at it like a fighter,
+and Liora's Sanctuary, a field that heals her allies, was laid under the enemy. What they do now is in `DESIGN.md` ("A match"); `el-sim/tests/bot.rs` holds each of it.
+
+Judged by playing them: the new bots one side, the old the other, sides changed about, on matches not
+used to tune them. **71% of 896** (give or take 3); an enchanter dies 5.0 times a match for 7.7, a
+marksman or mage 7.4 for 8.4, and a quarter more is healed and shielded.
+
+- **Guarding alone won nothing.** The first cut stood an enchanter behind its carry at all times: more
+  kills, fewer deaths, and 48% of matches, since one that only guards never pushes. A run of 300 had
+  said 55%; 600 more said not. It guards in a fight and pushes out of one.
+- **Two sides that heal don't finish.** 3% of matches went past 40 minutes (0.7% before), the
+  likelier the more enchanters were dealt: a side two champions up would leave a base turret for the first
+  defender back. Finishing the structure in front of them brought it back to 1%, a median of 17
+  minutes, and most of the 71%.
+- **The enchanters weren't weak.** With nothing changed in their numbers Ulla went from 43% to 52% and
+  Liora from 44% to 51%. The spread of all twenty is 5.0 points (5.7).
+
+Bots' orders are in the record like anyone's, so no `CONTENT_VERSION`; the golden hashes moved, since
+bots play those matches.
+
+Seen and left: Vessa is highest (60%), Kesh lowest (41%): a bot dives and doesn't wait for its moment.
+They don't dodge a skillshot, and have the one difficulty, harder now.

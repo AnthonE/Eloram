@@ -174,6 +174,9 @@ pub(crate) enum Tip {
 #[derive(Component, Clone, Copy)]
 pub(crate) struct Tint(pub(crate) Color);
 
+/// The passive's place among the slots.
+pub(crate) const PASSIVE: usize = tips::PASSIVE as usize;
+
 /// An ability's slot (its border says ready, cooling down, short of mana or not learned).
 #[derive(Component)]
 struct AbilitySlot(usize);
@@ -961,9 +964,11 @@ fn bottom(commands: &mut Commands, portrait: &crate::portrait::PortraitImage) {
         .id();
     // The abilities: Q, W, E and R, then the summoner spells a little apart and smaller.
     let slots: Vec<Entity> = (0..6).map(|k| ability_slot(commands, k)).collect();
+    let passive = ability_slot(commands, PASSIVE);
     let gap = commands.spawn(Node { width: px(8), ..default() }).id();
     let row = commands
         .spawn(Node { column_gap: px(6), align_items: AlignItems::End, ..default() })
+        .add_child(passive)
         .add_children(&slots[..4])
         .add_child(gap)
         .add_children(&slots[4..])
@@ -984,7 +989,7 @@ fn bottom(commands: &mut Commands, portrait: &crate::portrait::PortraitImage) {
         Some((Label::Mana, 12.0)),
     );
     let middle = commands
-        .spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(5), width: px(388), ..default() })
+        .spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(5), width: px(438), ..default() })
         .add_children(&[head, row, hp, mana])
         .id();
     // The items, three by two, and the gold under them.
@@ -1133,6 +1138,8 @@ fn bottom(commands: &mut Commands, portrait: &crate::portrait::PortraitImage) {
 /// and its ranks under it.
 fn ability_slot(commands: &mut Commands, k: usize) -> Entity {
     let size = if k < 4 { 58.0 } else { 44.0 };
+    // The passive has no key, and counts at its corner.
+    let keyed = k != PASSIVE;
     let plus = commands
         .spawn((
             Button,
@@ -1226,14 +1233,19 @@ fn ability_slot(commands: &mut Commands, k: usize) -> Entity {
                 (
                     Node {
                         position_type: PositionType::Absolute,
-                        left: px(0),
+                        left: if keyed { px(0) } else { Val::Auto },
+                        right: if keyed { Val::Auto } else { px(0) },
                         bottom: px(0),
-                        padding: UiRect::axes(px(4), px(0)),
+                        padding: UiRect::axes(px(if keyed { 4 } else { 3 }), px(0)),
                         border_radius: BorderRadius::px(0.0, 3.0, 0.0, 0.0),
                         ..default()
                     },
-                    BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.78)),
-                    children![(text("", 12.0, GOLD), Label::Key(k))],
+                    BackgroundColor(Color::srgba(0.0, 0.0, 0.0, if keyed { 0.78 } else { 0.0 })),
+                    children![(
+                        text("", if keyed { 12.0 } else { 15.0 }, GOLD),
+                        TextShadow { offset: Vec2::new(0.0, 1.5), color: Color::srgba(0.0, 0.0, 0.0, 0.95) },
+                        Label::Key(k)
+                    )],
                 ),
             ],
         ))
@@ -1796,6 +1808,10 @@ fn texts(session: Res<Session>, controls: Res<Controls>, mut q: Query<(&Label, &
                 let u = &c.pred.units[c.seat];
                 format!("{:.0} / {:.0}", u.mana.max(0.0), u.stats.max_mana)
             }
+            (Label::Key(PASSIVE), c) => c
+                .and_then(|c| c.pred.champs[c.seat].passive_shown(c.pred.tick).count)
+                .map_or(String::new(), |n| n.to_string()),
+            (Label::AbilityName(PASSIVE) | Label::Cooldown(PASSIVE), _) => String::new(),
             (Label::Key(k), _) => {
                 el_client_core::controls::Layout::of(controls.wasd).ability_keys()[k].into()
             }
@@ -2087,7 +2103,7 @@ fn meters(
     }
 }
 
-/// An ability's frame: ember when it's ready, iron cooling down, blue short of mana, dark not
+/// An ability's frame (and the passive's): ember when it's ready, iron cooling down, blue short of mana, dark not
 /// learned.
 fn slots(session: Res<Session>, mut q: Query<(&AbilitySlot, &mut MaterialNode<Plate>)>) {
     let Some(c) = session.client.as_deref() else { return };
@@ -2095,6 +2111,21 @@ fn slots(session: Res<Session>, mut q: Query<(&AbilitySlot, &mut MaterialNode<Pl
     let ch = &c.pred.champs[c.seat];
     for (slot, mut frame) in &mut q {
         let k = slot.0;
+        if k == PASSIVE {
+            // Lit while it waits to be spent, iron while it's on its way, else what's always there.
+            let p = ch.passive_shown(c.pred.tick);
+            let want = if p.lit {
+                plates::SLOT_READY
+            } else if p.full < 1.0 {
+                plates::SLOT_COOLING
+            } else {
+                plates::SLOT_BRONZE
+            };
+            if frame.0 != want {
+                frame.0 = want;
+            }
+            continue;
+        }
         let rank = if k < 4 { ch.ranks[k] } else { 1 };
         let cost = ability(ch.def, k as u8).cost[usize::from(rank.max(1) - 1).min(4)];
         let want = if rank == 0 {
@@ -2357,14 +2388,15 @@ const FLASH_SECS: f64 = 0.45;
 fn sweeps(
     session: Res<Session>,
     mut full: Local<[u32; 6]>,
-    mut back_at: Local<[f64; 6]>,
+    mut back_at: Local<[f64; 7]>,
+    mut lit: Local<bool>,
     mut q: Query<(&Sweep, &mut BackgroundGradient)>,
     mut flashes: Query<(&ReadyFlash, &mut BackgroundColor)>,
 ) {
     let Some(c) = session.client.as_deref() else { return };
     let ch = &c.pred.champs[c.seat];
     let now = crate::net::now_s();
-    let mut share = [0.0f32; 6];
+    let mut share = [0.0f32; 7];
     for k in 0..6 {
         let rank = if k < 4 { ch.ranks[k] } else { 1 };
         let left = if rank == 0 { 0 } else { ch.ready[k].saturating_sub(c.pred.tick) };
@@ -2378,6 +2410,13 @@ fn sweeps(
             share[k] = left as f32 / full[k] as f32;
         }
     }
+    // The passive's is how far along it is, and its flash is its being readied.
+    let p = ch.passive_shown(c.pred.tick);
+    share[PASSIVE] = 1.0 - p.full;
+    if p.lit && !*lit {
+        back_at[PASSIVE] = now;
+    }
+    *lit = p.lit;
     for (s, mut g) in &mut q {
         let left = share[s.0];
         // Quantised to a degree, so it's written only when it moves.
@@ -2595,6 +2634,7 @@ fn tooltip(
     let tip = tip.map(|(_, t, ..)| *t);
     // Champion select's abilities are the champion held there, before there's a match.
     let pick = match (tip, session.select.as_ref().filter(|_| session.phase == Phase::Selecting)) {
+        (Some(Tip::Pick(PASSIVE)), Some(s)) => s.mine().map(|def| tips::passive_tip(def, None)),
         (Some(Tip::Pick(k)), Some(s)) => s.mine().map(|def| tips::ability_tip(def, k as u8, 1)),
         _ => None,
     };
@@ -2602,6 +2642,7 @@ fn tooltip(
         c.zip(tip).map(|(c, tip)| {
             let ch = &c.pred.champs[c.seat];
             match tip {
+                Tip::Ability(PASSIVE) => tips::passive_tip(ch.def, Some(ch.level)),
                 Tip::Ability(k) => tips::ability_tip(ch.def, k as u8, if k < 4 { ch.ranks[k] } else { 1 }),
                 Tip::Item(k) if ch.items[k] != items::NONE => {
                     let mut s = tips::item_tip(ch.items[k]);

@@ -11,6 +11,7 @@ pub mod augments;
 pub mod champions;
 pub mod headliners;
 pub mod items;
+pub mod passives;
 pub mod rules;
 
 /// Damage types: armour mitigates physical, magic resist magic; true damage goes through.
@@ -223,7 +224,9 @@ impl Role {
     }
 }
 
-/// A champion: base stats and their growth a level, its attack, and its four abilities.
+pub use passives::PassiveDef;
+
+/// A champion: base stats and their growth a level, its attack, its passive and its four abilities.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChampDef {
     pub name: &'static str,
@@ -237,6 +240,7 @@ pub struct ChampDef {
     pub missile_speed: f32,
     /// The share of an attack's period spent winding it up.
     pub windup: f32,
+    pub passive: PassiveDef,
     pub abilities: [AbilityDef; 4],
 }
 

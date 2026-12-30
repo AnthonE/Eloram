@@ -97,6 +97,7 @@ impl Match {
             *r = (*r).min(now);
         }
         c.treat_ready = c.treat_ready.min(now);
+        c.passive.next = c.passive.next.min(now);
         c.treats = crate::content::items::TREATS_MAX;
         let u = &mut self.units[seat];
         u.mana = u.stats.max_mana;

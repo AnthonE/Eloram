@@ -85,6 +85,9 @@ impl Match {
         }
         if dst < SEATS {
             self.units[src].hit_champion_at = now;
+            if src < SEATS && src != dst {
+                self.passive_hurt(dst, from);
+            }
         }
         self.event(Event::Damage { target: dst as u16, source: src as u16, amount, kind, from });
         if self.units[dst].hp <= 0.0 && !self.spared(dst) {
@@ -135,7 +138,13 @@ impl Match {
                     let raw = base[r] + ad * cs.ad + ap * cs.ap + missing * (t.stats.max_hp - t.hp).max(0.0);
                     self.deal(caster, target, raw, kind, from);
                 }
-                Op::Heal { base, ap } => self.heal(target, base[r] + ap * cs.ap, from),
+                Op::Heal { base, ap } => {
+                    let amount = base[r] + ap * cs.ap;
+                    self.heal(target, amount, from);
+                    if caster < SEATS && target < SEATS && matches!(from, Source::Ability { .. }) {
+                        self.passive_healed(caster, target, amount);
+                    }
+                }
                 Op::Shield { base, ap, secs } => self.shield(target, base[r] + ap * cs.ap, secs, from),
                 Op::Stun(s) => {
                     if self.cc_lands(target) {
@@ -203,6 +212,19 @@ impl Match {
         }
     }
 
+    /// An ability's ops on what it reached; on an enemy, a hit its caster's augments and passive
+    /// answer.
+    pub(crate) fn ability_ops(&mut self, caster: usize, target: usize, ops: &[Op], rank: u8, from: Source) {
+        let now = self.tick;
+        let cc = &self.units[target].cc;
+        let held = cc.rooted(now) || cc.slow(now) > 0.0;
+        self.apply_ops(caster, target, ops, rank, from);
+        if caster < SEATS && self.units[target].team != self.units[caster].team {
+            self.ability_hit(caster, target);
+            self.passive_ability(caster, target, held);
+        }
+    }
+
     /// Moves a unit toward `to` as far as the ground lets it, at once.
     fn displace(&mut self, i: usize, to: Vec2) {
         let from = self.units[i].pos;
@@ -235,7 +257,8 @@ impl Match {
         match v.kind {
             Kind::Champion => {
                 let seat = victim;
-                let respawn = self.headliner().respawn;
+                let h = self.headliner();
+                let respawn = if now < ticks(h.respawn_until) { h.respawn } else { 1.0 };
                 let c = &mut self.champs[seat];
                 c.deaths += 1;
                 c.dead_until = now + ticks(rules::death_secs(c.level) * respawn);
@@ -254,6 +277,7 @@ impl Match {
                     self.champs[k].gold += rules::gold_for(Kind::Champion);
                     self.champs[k].kills += 1;
                     self.takedown(k);
+                    self.passive_takedown(k);
                 }
                 let assists = (0..SEATS)
                     .filter(|&s| team_of_seat(s) == enemy && Some(s) != credit && recent(v.hurt_by[s]))
@@ -263,6 +287,7 @@ impl Match {
                         self.champs[s].assists += 1;
                         self.champs[s].gold += ASSIST_GOLD / assists as f32;
                         self.takedown(s);
+                        self.passive_takedown(s);
                     }
                 }
                 let level = self.champs[seat].level;
@@ -396,6 +421,7 @@ impl Match {
                 self.heal(attacker, dealt * steal, Source::Auto);
             }
             self.auto_hit_triggers(attacker, target);
+            self.passive_attack(attacker, target);
         }
     }
 

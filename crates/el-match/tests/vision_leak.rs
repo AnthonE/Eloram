@@ -2,7 +2,8 @@
 //! the server's, a team at a time"). A spy client, sent every datagram with nothing lost, decodes
 //! each as it leaves the server, and everything in it is checked against what the seat's team saw
 //! on the server at the time: a unit's record only while the team sees it, a missile only from
-//! where the team saw it, a name on an event only of a unit seen. The count of leaks stays at 0.
+//! where the team saw it, a name on an event only of a unit seen (but for the champion who killed a
+//! champion: the kill feed's). The count of leaks stays at 0.
 #![allow(clippy::disallowed_types, clippy::disallowed_methods, clippy::disallowed_macros)]
 
 mod common;
@@ -42,6 +43,8 @@ struct Oracle {
     events: u64,
     /// Zones told, of an enemy's among them, and of one following its owner.
     zones: [u64; 3],
+    /// Champions named as a champion's killer and not seen: allowed, and counted.
+    unseen_killers: u64,
 }
 
 impl Oracle {
@@ -153,8 +156,14 @@ impl Oracle {
                 WireEvent::Attack { unit, target } => !ok_unit(self, unit) || !ok_unit(self, target),
                 WireEvent::Damage { target, source, .. } => !ok_unit(self, target) || !ok_unit(self, source),
                 WireEvent::Heal { target, .. } | WireEvent::Shield { target, .. } => !ok_unit(self, target),
+                // A champion's death is everyone's, with the champion who did it (the kill feed,
+                // the score): the one name told of a unit unseen. Any other death names only who
+                // the team saw.
                 WireEvent::Death { unit, killer } => {
-                    (usize::from(unit) >= SEATS && !ok_unit(self, unit)) || !ok_unit(self, killer)
+                    let champion = usize::from(unit) < SEATS;
+                    let named = champion && usize::from(killer) < SEATS;
+                    self.unseen_killers += u64::from(named && !ok_unit(self, killer));
+                    (!champion && !ok_unit(self, unit)) || (!named && !ok_unit(self, killer))
                 }
                 WireEvent::Respawn { unit } | WireEvent::LevelUp { unit, .. } => usize::from(unit) >= SEATS,
                 WireEvent::Augment { unit, .. } => {
@@ -209,10 +218,11 @@ fn a_team_is_sent_only_what_it_sees() {
     let o = oracle.borrow();
     let kills: u16 = rig.m().champs.iter().map(|c| c.kills).sum();
     println!(
-        "{} records and {} events checked over {} ticks, {kills} kills; zones told {} ({} an enemy's, {} following)",
+        "{} records and {} events checked over {} ticks, {kills} kills ({} told of a killer unseen); zones told {} ({} an enemy's, {} following)",
         o.records,
         o.events,
         rig.m().tick,
+        o.unseen_killers,
         o.zones[0],
         o.zones[1],
         o.zones[2]

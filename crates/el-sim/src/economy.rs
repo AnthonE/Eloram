@@ -16,13 +16,16 @@ use crate::units::{BuffKind, SEATS, Stats, team_of_seat};
 
 impl Match {
     /// A champion's stats now: base, growth to its level, its items' and augments' changes, its
-    /// buffs.
+    /// passive's stacks, its buffs.
     pub(crate) fn stats_of(&self, seat: usize) -> Stats {
         let now = self.tick;
         let c = &self.champs[seat];
         let def = c.def();
         let lvl = f32::from(c.level - 1);
-        let (b, g, m) = (def.base, def.growth, c.mods);
+        let (b, g, mut m) = (def.base, def.growth, c.mods);
+        if let Some(p) = c.passive_mods(now) {
+            m.add(&p);
+        }
         let u = &self.units[seat];
         Stats {
             max_hp: b.max_hp + g.max_hp * lvl + m.hp,
@@ -192,27 +195,29 @@ impl Match {
     // ---- augments ------------------------------------------------------------------------
 
     /// An offer for `seat` on its screen: an augment of the screen's tier it hasn't got and isn't
-    /// offered, drawn from the seed, the seat, the screen and the offer, so nothing else that
-    /// happened in the match moves it.
+    /// offered, each as likely as the next, drawn from the seed, the seat, the screen and the
+    /// offer, so nothing else that happened in the match moves it.
     fn draw_offer(&self, seat: usize, card: usize, salt: u32) -> u8 {
         let c = &self.champs[seat];
         let screen = usize::from(c.screens_done).min(MAX_SCREENS - 1);
         let tier = self.screen_tier(screen);
         let taken = |a: u8| c.augments().contains(&a) || (c.screen.open && c.screen.offers.contains(&a));
         let key = self.offer_key(seat, screen);
-        let n = AUGMENTS.len();
-        let start = math::hash32(key, (screen as u32) << 8 | (card as u32) << 4 | salt) as usize % n;
+        let draw = math::hash32(key, (screen as u32) << 8 | (card as u32) << 4 | salt) as usize;
         let fits =
             |a: usize, tier_only: bool| (!tier_only || AUGMENTS[a].tier as u8 == tier) && !taken(a as u8);
+        // The draw is among what fits, not a place in the table to look on from: the tiers lie in
+        // runs there, and whatever came first after a run of the others took all of its draws.
         for tier_only in [true, false] {
-            for k in 0..n {
-                let a = (start + k) % n;
-                if fits(a, tier_only) {
-                    return a as u8;
-                }
+            let fitting = || (0..AUGMENTS.len()).filter(|&a| fits(a, tier_only));
+            let n = fitting().count();
+            if n > 0
+                && let Some(a) = fitting().nth(draw % n)
+            {
+                return a as u8;
             }
         }
-        (start % n) as u8
+        (draw % AUGMENTS.len()) as u8
     }
 
     /// The key `seat`'s offers on `screen` are drawn from: known (drawn from the server's secret, or
@@ -383,9 +388,6 @@ impl Match {
 
     /// An ability of `caster`'s hit `target`: its augments that answer that.
     pub(crate) fn ability_hit(&mut self, caster: usize, target: usize) {
-        if caster >= SEATS {
-            return;
-        }
         let now = self.tick;
         for k in 0..usize::from(self.champs[caster].n_aug) {
             if let Trigger::AbilityHit { cd, ops } =

@@ -27,10 +27,30 @@ struct Meter {
     /// Every call: its route and body.
     calls: Mutex<Vec<(String, Value)>>,
     bad_signatures: Mutex<u32>,
-    queued: Mutex<Vec<String>>,
+    /// The queue, a party a call: who queued together stays together.
+    queued: Mutex<Vec<Vec<String>>>,
     matched: Mutex<Option<Value>>,
     /// The status the reports get.
     report_status: Mutex<u16>,
+}
+
+impl Meter {
+    /// Players in the queue.
+    fn waiting(&self) -> usize {
+        self.queued.lock().unwrap().iter().map(Vec::len).sum()
+    }
+}
+
+/// Two sides of five out of `parties`, none of them parted: the biggest first, each where there's
+/// room for all of it.
+fn sides_of(mut parties: Vec<Vec<String>>) -> [Vec<String>; 2] {
+    parties.sort_by_key(|p| std::cmp::Reverse(p.len()));
+    let mut sides = [Vec::new(), Vec::new()];
+    for p in parties {
+        let side = sides.iter_mut().find(|s| s.len() + p.len() <= 5).expect("a side with room for the party");
+        side.extend(p);
+    }
+    sides
 }
 
 fn header<'a>(h: &'a HeaderMap, k: &str) -> &'a str {
@@ -80,7 +100,7 @@ async fn meter(
         });
         if in_match {
             json!({"player": p, "state": "launched", "match": MATCH, "server": m.addr})
-        } else if m.queued.lock().unwrap().iter().any(|q| q == p) {
+        } else if m.queued.lock().unwrap().iter().flatten().any(|q| q == p) {
             json!({"player": p, "state": "queued", "waited_s": 2})
         } else {
             json!({"player": p, "state": null, "unqueued_why": "not queued"})
@@ -108,16 +128,20 @@ async fn meter(
                     }
                     drop(matched);
                     let mut q = m.queued.lock().unwrap();
-                    q.extend(players.iter().cloned());
-                    if q.len() == 10 {
-                        let sides = json!([{"players": q[..5]}, {"players": q[5..]}]);
+                    q.push(players.clone());
+                    if q.iter().map(Vec::len).sum::<usize>() == 10 {
+                        let [a, b] = sides_of(std::mem::take(&mut *q));
+                        let sides = json!([{"players": a}, {"players": b}]);
                         *m.matched.lock().unwrap() = Some(
                             json!({"id": MATCH, "game": "eloram", "ladder": "ranked", "sides": sides, "server": {"addr": m.addr}}),
                         );
-                        q.clear();
                     }
                 }
-                Some("unqueue") => m.queued.lock().unwrap().retain(|q| !players.contains(q)),
+                Some("unqueue") => {
+                    let mut q = m.queued.lock().unwrap();
+                    q.iter_mut().for_each(|party| party.retain(|p| !players.contains(p)));
+                    q.retain(|party| !party.is_empty());
+                }
                 _ => {}
             }
             ok(json!({"ok": true, "players": players.iter().map(|p| state(p)).collect::<Vec<_>>()}))
@@ -376,10 +400,28 @@ async fn a_ranked_party_and_a_leaver_in_select() {
     bots[1].queue_ranked().await.unwrap();
     bots[1].listen(Duration::from_millis(500)).await.unwrap();
     assert!(bots[1].refused.as_deref().is_some_and(|w| w.contains("leader")), "{:?}", bots[1].refused);
-    for b in &mut bots {
-        if b.session != bots_session_of(&second, b) {
-            b.queue_ranked().await.unwrap();
+    // Four alone are in the store's queue before them, so the two of them come fifth and sixth: the
+    // place where sides made in the order of the queue would part them.
+    for b in &mut bots[2..6] {
+        b.queue_ranked().await.unwrap();
+    }
+    for _ in 0..100 {
+        if m.waiting() == 4 {
+            break;
         }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(m.waiting(), 4, "the first four are queued");
+    bots[0].queue_ranked().await.unwrap();
+    for _ in 0..100 {
+        if m.waiting() == 6 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(m.waiting(), 6, "then the party");
+    for b in &mut bots[6..] {
+        b.queue_ranked().await.unwrap();
     }
     for _ in 0..40 {
         for b in &mut bots {
@@ -419,7 +461,7 @@ async fn a_ranked_party_and_a_leaver_in_select() {
         bots.iter().all(|b| b.ranked.as_deref() == Some("waiting")),
         "the nine are told they're queued again"
     );
-    assert_eq!(m.queued.lock().unwrap().len(), 9, "and the store has them");
+    assert_eq!(m.waiting(), 9, "and the store has them");
     let status = el_bot::get_json(&server, "/status").await.unwrap();
     assert_eq!(status["game"]["matches"], 0, "nothing was started: {status}");
     for b in bots {
@@ -427,11 +469,6 @@ async fn a_ranked_party_and_a_leaver_in_select() {
     }
     h.shutdown();
     let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// The session whose wallet is `addr`, or 0.
-fn bots_session_of(addr: &str, b: &BotClient) -> u32 {
-    if b.address.map(|a| a.to_string()).as_deref() == Some(addr) { b.session } else { 0 }
 }
 
 /// A NORMAL party of two sits on one side, the server's bots in the other seats.

@@ -21,7 +21,7 @@ use crate::units::SEATS;
 pub const MAGIC: [u8; 4] = *b"ELR1";
 /// Bumped whenever the content (champions, items, augments, the map, the rules) changes what a
 /// match does with the same inputs: a record names the content it was played on.
-pub const CONTENT_VERSION: u32 = 6;
+pub const CONTENT_VERSION: u32 = 11;
 /// The encoding of what a record carries (the tick frames' inputs and orders), named in its header.
 /// It is the wire protocol's version as it was when that encoding last changed, and stays put while
 /// the wire changes elsewhere (the lobby's JSON, the control stream), so a server that speaks a new
@@ -527,8 +527,11 @@ mod tests {
     #[test]
     fn the_records_encoding_is_pinned_to_its_protocol() {
         let mut bytes = [0u8; 4 * MAX_FRAME];
-        let mut n =
-            write_header(&mut bytes, &Header::new(0x0123_4567_89AB_CDEF, [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]));
+        // The content's number is a value the header carries, not how it's written: held still, so a
+        // bump of [`CONTENT_VERSION`] leaves the pin where it was.
+        let header =
+            Header { content: 6, ..Header::new(0x0123_4567_89AB_CDEF, [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]) };
+        let mut n = write_header(&mut bytes, &header);
         let mut inputs = [SeatInput::default(); SEATS];
         for (s, i) in inputs.iter_mut().enumerate() {
             i.steer = (s % 9) as u8;

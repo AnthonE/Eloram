@@ -199,6 +199,7 @@ impl Match {
         self.event(Event::Cast { unit: seat as u16, slot, at });
         if slot < BLINK_SLOT {
             self.cast_triggers(seat);
+            self.passive_cast(seat);
         }
         if self.champs[seat].cast.left == 0 {
             self.fire_cast(seat);
@@ -227,10 +228,7 @@ impl Match {
             }
             Effect::Strike { ops } => {
                 if let Some(t) = self.live(c.target) {
-                    self.apply_ops(seat, t, ops, rank, source);
-                    if self.units[t].team != self.units[seat].team {
-                        self.ability_hit(seat, t);
-                    }
+                    self.ability_ops(seat, t, ops, rank, source);
                 }
             }
             Effect::Area { radius, delay, filter, .. } => {
@@ -293,8 +291,7 @@ impl Match {
             {
                 continue;
             }
-            self.apply_ops(caster, j, ops, rank, source);
-            self.ability_hit(caster, j);
+            self.ability_ops(caster, j, ops, rank, source);
         }
     }
 
@@ -335,8 +332,7 @@ impl Match {
             self.ops_around(seat, at, d.radius, ops, d.rank, d.source);
         } else if let Some(t) = target {
             if !ops.is_empty() {
-                self.apply_ops(seat, t, ops, d.rank, d.source);
-                self.ability_hit(seat, t);
+                self.ability_ops(seat, t, ops, d.rank, d.source);
             }
         } else if !ops.is_empty() {
             self.apply_ops(seat, seat, ops, d.rank, d.source);
@@ -660,6 +656,7 @@ impl Match {
             self.act(seat, scratch);
         }
         self.units[seat].moved = self.units[seat].pos - start;
+        self.passive_moved(seat);
     }
 
     /// What a champion does with a free tick: its intent.

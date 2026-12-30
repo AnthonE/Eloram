@@ -244,7 +244,10 @@ mod tests {
             assert_eq!(shot.alive, ms.alive, "missile {i}");
             if ms.alive && !ms.homing {
                 let drawn = shot.pos(f64::from(m.tick), None);
-                assert!(drawn.distance(ms.pos) < 1.0, "missile {i} drawn {drawn} at {}", ms.pos);
+                // The wire's grid at its origin, and its direction's half a step over what it flew.
+                let step = std::f32::consts::TAU / (1u32 << el_proto::quant::FACING_BITS) as f32;
+                let off = 1.0 + ms.origin.distance(ms.pos) * step * 0.5;
+                assert!(drawn.distance(ms.pos) < off, "missile {i} drawn {drawn} at {}", ms.pos);
             }
         }
         for (i, z) in m.zones.iter().enumerate() {

@@ -3,8 +3,9 @@
 //! line is the name; the browser client draws it brighter (`el-client/src/hud.rs`).
 
 use el_sim::content::augments::{AUGMENTS, Tier, Trigger};
-use el_sim::content::champions::ability;
+use el_sim::content::champions::{CHAMPIONS, ability};
 use el_sim::content::items::{self, ITEMS};
+use el_sim::content::passives::{By, On, When, rank_at};
 use el_sim::content::{DmgKind, Effect, Filter, Op, StatMods, Target};
 use el_sim::units::BuffKind;
 
@@ -69,7 +70,7 @@ fn op(o: &Op, ranks: usize) -> String {
         }
         Op::Heal { base, ap } => format!("heals {}{}", ranked(&base[..ranks]), scale(0.0, ap)),
         Op::Shield { base, ap, secs } => {
-            format!("a {}{} shield for {} s", ranked(&base[..ranks]), scale(0.0, ap), num(secs))
+            format!("a shield of {}{} for {} s", ranked(&base[..ranks]), scale(0.0, ap), num(secs))
         }
         Op::Stun(s) => format!("stuns for {} s", num(s)),
         Op::Root(s) => format!("roots for {} s", num(s)),
@@ -147,6 +148,165 @@ pub fn ability_tip(champ: u8, slot: u8, rank: u8) -> String {
         out.push('.');
     }
     out.trim_end().to_string()
+}
+
+/// The passive's place among a champion's slots in the HUD (after the summoner spells'): its icon,
+/// its tooltip.
+pub const PASSIVE: u8 = el_sim::missile::PASSIVE_SLOT as u8;
+
+fn nth(n: u8) -> String {
+    match n {
+        1 => "first".into(),
+        2 => "second".into(),
+        3 => "third".into(),
+        4 => "fourth".into(),
+        5 => "fifth".into(),
+        n => format!("{n}th"),
+    }
+}
+
+/// Champion `champ`'s passive in words; `level` says which of its values is the champion's now
+/// (`None`: before a match).
+pub fn passive_tip(champ: u8, level: Option<u8>) -> String {
+    let Some(d) = CHAMPIONS.get(usize::from(champ)) else { return String::new() };
+    let p = &d.passive;
+    let each = |m: &StatMods| mods_lines(m).join(" and ");
+    let every = |cd: f32| format!("once every {} s", num(cd));
+    // What it waits for; then what it does to who it answers, a sentence begun.
+    let (when, to) = match p.when {
+        When::Ready { by, on } => {
+            let by = match by {
+                By::Still(s) => format!("Standing still for {} s readies", num(s)),
+                By::Walked(u) => format!("Moving {} units readies", num(u)),
+                By::Cast(s) => format!("Casting an ability readies, for {} s,", num(s)),
+                By::Unhurt(s) => format!("Going {} s without an enemy champion hurting you readies", num(s)),
+                By::Attacks(n) => format!("Landing {n} attacks readies"),
+            };
+            match on {
+                On::Attack { structures: 0 | 1 } => (format!("{by} your next attack"), "It also deals"),
+                On::Attack { structures: n } => {
+                    (format!("{by} your next attack ({n} times over on a structure)"), "It also deals")
+                }
+                On::Ability => (format!("{by} your next ability to hit an enemy champion"), "It also deals"),
+                On::Cast { radius } => (
+                    format!("{by} your next cast, for the most hurt ally within {}", num(radius)),
+                    "They get",
+                ),
+                On::Unshielded => (format!("{by} a shield, whenever you have none"), ""),
+            }
+        }
+        When::Marks { stacks, secs } => (
+            format!(
+                "Your abilities mark an enemy champion for {} s; the {} mark sets them off",
+                num(secs),
+                nth(stacks)
+            ),
+            "They deal",
+        ),
+        When::Lit { secs, cd } => (
+            format!(
+                "Your attacks and abilities light an enemy champion for {} s; the next attack an ally lands on \
+                 it sets that off ({} an enemy)",
+                num(secs),
+                every(cd)
+            ),
+            "It deals",
+        ),
+        When::Burn { secs, period } => (
+            format!(
+                "Your abilities set an enemy champion alight for {} s: a burn each {} s",
+                num(secs),
+                num(period)
+            ),
+            "Each deals",
+        ),
+        When::Held { cd } => (
+            format!(
+                "Your ability hits harder on an enemy champion already slowed or held ({} an enemy)",
+                every(cd)
+            ),
+            "It also deals",
+        ),
+        When::Stacks { most, secs, each: m } => (
+            format!(
+                "Each hit on an enemy champion gives {}, up to {most} times over, until {} s go by without one",
+                each(&m),
+                num(secs)
+            ),
+            "",
+        ),
+        When::Tolls { hits, radius, cd } => (
+            format!(
+                "The {} time enemy champions hurt you, you answer every enemy within {} (at most {})",
+                nth(hits),
+                num(radius),
+                every(cd)
+            ),
+            "It deals",
+        ),
+        When::Seized { cd } => {
+            (format!("Being stunned, rooted or knocked up braces you ({})", every(cd)), "")
+        }
+        When::Takedown { slots, cut, gold } => {
+            let mut of: Vec<&str> =
+                (0..4).filter(|k| slots & (1 << k) != 0).map(|k| d.abilities[k as usize].name).collect();
+            if of.len() == 4 {
+                of = vec!["your abilities"];
+            }
+            let of = of.join(" and ");
+            let cut = if cut >= 1.0 {
+                format!("readies {of}")
+            } else {
+                format!("takes {} off what's left of the cooldowns of {of}", pct(cut))
+            };
+            let gold = if gold > 0.0 { format!(", and pays {} more gold", num(gold)) } else { String::new() };
+            (format!("A kill or an assist {cut}{gold}"), "")
+        }
+        When::Grows { most, each: m } => {
+            (format!("Each kill or assist gives {} for good, up to {most} times over", each(&m)), "")
+        }
+        When::Guards { below, radius, cd } => (
+            format!(
+                "You shield yourself or an ally within {} who falls under {} health ({})",
+                num(radius),
+                pct(below),
+                every(cd)
+            ),
+            "They get",
+        ),
+        When::Spreads { share, radius, .. } => (
+            format!(
+                "Healing an ally heals the most hurt other ally within {} of them for {}",
+                num(radius),
+                if share == 1.0 { "as much".to_string() } else { format!("{} of it", pct(share)) }
+            ),
+            "",
+        ),
+    };
+    let mut out = format!("{}  (passive)\n{when}.", p.name);
+    let small = |s: String| s[..1].to_ascii_lowercase() + &s[1..];
+    if !p.hit.is_empty() {
+        out.push_str(&format!("\n{to} {}.", small(ops(p.hit, 5))));
+    }
+    if !p.own.is_empty() {
+        let who = if matches!(p.when, When::Lit { .. }) { "whoever struck" } else { "you" };
+        let said = small(ops(p.own, 5));
+        let said = match (said.strip_prefix("heals "), said.strip_prefix("you gain ")) {
+            (Some(n), _) => format!("Heals {who} for {n}"),
+            (_, Some(what)) => format!("Gives {who} {what}"),
+            _ => format!("Gives {who} {said}"),
+        };
+        out.push_str(&format!("\n{said}."));
+    }
+    // The ranked values go by the level.
+    if p.hit.iter().chain(p.own).any(|o| op(o, 5).contains('/')) {
+        out.push_str("\nMore at levels 6, 9, 12 and 15");
+        if let Some(l) = level {
+            out.push_str(&format!(" (yours now is the {})", nth(rank_at(l) + 1)));
+        }
+        out.push('.');
+    }
+    out
 }
 
 /// Stat changes in words, a line each.
@@ -271,8 +431,6 @@ pub fn augment_text(a: u8) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use el_sim::content::augments::AUGMENTS;
-    use el_sim::content::champions::CHAMPIONS;
 
     #[test]
     fn numbers_read_cleanly() {
@@ -293,6 +451,14 @@ mod tests {
                     assert!(first.starts_with(ability(c, s).name), "{t}");
                     assert!(t.lines().count() >= 3, "{t}");
                 }
+            }
+        }
+        for (c, d) in CHAMPIONS.iter().enumerate() {
+            for level in [None, Some(3), Some(18)] {
+                let t = passive_tip(c as u8, level);
+                assert!(t.starts_with(d.passive.name) && t.lines().count() >= 2, "{t}");
+                // The HUD's type has ASCII and no more, and every sentence is one.
+                assert!(t.is_ascii() && !t.contains("..") && !t.contains(": ."), "{t}");
             }
         }
         for i in 0..ITEMS.len() as u8 {

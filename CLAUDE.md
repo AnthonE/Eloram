@@ -227,6 +227,10 @@ Before Colony's patterns (`AnthonE/Before-Colony`) and listed on the Elo Pros st
   cooldown, nine dummies at the Causeway's middle that stand, walk or are shielded and never die
   or fight, no minions. Its record says so in a frame after the header, so it replays; nothing
   in it runs in a match that isn't practice (the golden hashes hold).
+- A champion's passive is data in its `ChampDef` (`el_sim::content::passives`: what it waits for, its
+  ops), run by `el_sim::passive`; `cargo test -p el-sim --release --test passives` plays each one.
+  Its tooltip, icon and HUD slot read the same table (`tips::passive_tip`, slot `tips::PASSIVE`);
+  `window.__el` has `passive`, `passive_lit`, `passive_full` and `passive_count`.
 - `cargo test -p el-sim --test map -- --ignored --nocapture` prints the Causeway as text.
 - Paths are on the navigation mesh (`el_sim::nav`: the walkable cells merged into rectangles, A*
   over them, the funnel through their portals; minions march by a flow over it). Minions are in a

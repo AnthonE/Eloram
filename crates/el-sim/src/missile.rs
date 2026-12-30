@@ -15,6 +15,8 @@ pub const MAX_MISSILES: usize = 512;
 /// Bits a [`Source::code`] takes on the wire.
 pub const CODE_BITS: u32 = el_proto::event::SOURCE_BITS;
 const _: () = assert!(Source::Item(u8::MAX).code() < 1 << CODE_BITS);
+/// A passive's place among a champion's slots in a [`Source::code`].
+pub const PASSIVE_SLOT: u32 = 6;
 
 /// Where a missile (or a zone) came from: what it does when it lands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -34,6 +36,8 @@ pub enum Source {
     Item(u8),
     /// A treat from the trinket's slot.
     Treat,
+    /// A champion's passive (the champion's number).
+    Passive(u8),
 }
 
 impl Source {
@@ -54,13 +58,14 @@ impl Source {
             4 => Source::Treat,
             c if c & 0x400 != 0 => Source::Item((c & 0xFF) as u8),
             c if c & 0x200 != 0 => Source::Augment((c & 0xFF) as u8),
+            c if c & 0x107 == 0x100 | PASSIVE_SLOT => Source::Passive(((c >> 3) & 0x1F) as u8),
             c if c & 0x100 != 0 => Source::Ability { champ: ((c >> 3) & 0x1F) as u8, slot: (c & 0x7) as u8 },
             _ => Source::Auto,
         }
     }
 
     /// A small number for hashes and the wire, in [`CODE_BITS`]: a champion in five bits and a
-    /// slot in three.
+    /// slot in three, its passive in the slot after the summoner spells'.
     pub const fn code(self) -> u32 {
         match self {
             Source::Auto => 0,
@@ -71,6 +76,7 @@ impl Source {
             Source::Augment(a) => 0x200 | a as u32,
             Source::Item(i) => 0x400 | i as u32,
             Source::Treat => 4,
+            Source::Passive(champ) => 0x100 | ((champ & 0x1F) as u32) << 3 | PASSIVE_SLOT,
         }
     }
 }
@@ -279,11 +285,7 @@ impl Match {
                 self.deal(owner, target, m.damage, DmgKind::Physical, Source::Turret);
             }
             src => {
-                let ops = src.ops();
-                self.apply_ops(owner, target, ops, m.rank, src);
-                if let Source::Ability { .. } = src {
-                    self.ability_hit(owner, target);
-                }
+                self.ability_ops(owner, target, src.ops(), m.rank, src);
             }
         }
     }
@@ -321,15 +323,18 @@ mod tests {
     #[test]
     fn every_source_has_its_own_code() {
         const SLOTS: usize = MARK_SLOT as usize + 1;
-        const FIXED: usize = 5;
+        const FIXED: usize = 5 + CHAMPIONS.len();
         let mut all = [Source::Auto; FIXED + CHAMPIONS.len() * SLOTS + 512];
-        all[..FIXED].copy_from_slice(&[
+        all[..5].copy_from_slice(&[
             Source::Auto,
             Source::Turret,
             Source::Fountain,
             Source::Relic,
             Source::Treat,
         ]);
+        for (c, s) in all[5..FIXED].iter_mut().enumerate() {
+            *s = Source::Passive(c as u8);
+        }
         for (k, s) in all[FIXED..FIXED + CHAMPIONS.len() * SLOTS].iter_mut().enumerate() {
             *s = Source::Ability { champ: (k / SLOTS) as u8, slot: (k % SLOTS) as u8 };
         }
